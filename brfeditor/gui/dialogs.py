@@ -219,7 +219,7 @@ class SettingsDialog(wx.Dialog):
         self.b_language = _choice(b, bs, "Braille l&anguage for batch conversion:",
                                   [("", "The language on the General page")] + self.lang_choices, bt.get("language", ""))
         self.b_format = _choice(b, bs, "Braille &format:", [(k2, t) for k2, t, _ in brf.EXPORT_FORMATS], bt.get("format", "brf"))
-        self.b_output = _choice(b, bs, "Save the braille files:", OUTPUT_CHOICES, bt.get("output", "same"))
+        self.b_output = _choice(b, bs, "&Save the braille files:", OUTPUT_CHOICES, bt.get("output", "same"))
         self.b_sub = _text(b, bs, "S&ubfolder name:", bt.get("subfolder", "BRF"))
         self.b_folder = _text(b, bs, "Fol&der:", bt.get("folder", ""))
         browse = wx.Button(b, label="&Browse for the folder...")

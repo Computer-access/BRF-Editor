@@ -4,7 +4,7 @@
 ; Installs for the current user without administrator rights; the first page lets you choose all users.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #define AppName "BRF Editor"
 #define AppExe "BrfEditor.exe"
@@ -53,6 +53,7 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\{#AppName} user guide"; Filename: "{app}\_internal\docs\user-guide.html"
+Name: "{group}\{#AppName} user guide in Kannada"; Filename: "{app}\_internal\docs\user-guide-kn.html"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 Name: "{usersendto}\{#AppName} (convert to BRF)"; Filename: "{app}\{#AppExe}"; Parameters: "--convert"; Tasks: sendto

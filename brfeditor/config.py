@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_NAME = "BRF Editor"
 APP_ID = "BrfEditor"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_PUBLISHER = "Computer-access"
 
 log = logging.getLogger(__name__)

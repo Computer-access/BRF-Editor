@@ -222,3 +222,17 @@ class WindowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(wx is not None, "needs wxPython")
+class GuideTests(unittest.TestCase):
+    def test_both_guides_list_every_shortcut(self):
+        import re
+        from brfeditor.gui.main import KEYS_HELP
+        keys = set(re.findall(r"\b(?:Ctrl|Shift|Alt)\+[A-Za-z0-9+]+|\bF\d\b", KEYS_HELP))
+        docs = Path(__file__).resolve().parent.parent / "docs"
+        for name in ("user-guide.html", "user-guide-kn.html"):
+            text = (docs / name).read_text(encoding="utf-8")
+            with self.subTest(guide=name):
+                missing = [k for k in keys if k not in text]
+                self.assertEqual(missing, [])
