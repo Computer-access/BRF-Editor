@@ -1,0 +1,87 @@
+# Windows build on every push and pull request: liblouis (64-bit release, checked with SHA-256),
+# build.cmd, all tests (test.cmd), then BrfEditor.exe and the setup (installer.cmd notest).
+# The setup is uploaded as the "BrfEditor-setup" artifact of every run.
+# A version tag (v1.0.0) must match APP_VERSION in brfeditor/config.py and publishes a GitHub release.
+name: build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*", "V*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BRF_NOPAUSE: "1"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}" -replace '^[vV]', ''
+          $line = Select-String -Path brfeditor/config.py -Pattern '^APP_VERSION\s*=\s*"([^"]+)"'
+          $version = $line.Matches[0].Groups[1].Value
+          if ($tag -ne $version) { throw "The tag says $tag but brfeditor/config.py says APP_VERSION = $version." }
+          "Tag and version agree: $version"
+
+      - name: liblouis (braille translator)
+        shell: pwsh
+        run: ./tools/get_liblouis.ps1
+
+      - name: Build
+        shell: cmd
+        run: call build.cmd
+
+      - name: Tests
+        shell: cmd
+        run: call test.cmd
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Program and installer
+        shell: cmd
+        run: call installer.cmd notest
+
+      - name: Program starts and converts (smoke test of BrfEditor.exe)
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\smoke"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Path "$dir\test.txt" -Value "Hello world. This is a test." -Encoding utf8
+          $env:BRFEDITOR_HOME = "$env:RUNNER_TEMP\brfhome"
+          $p = Start-Process dist\BrfEditor\BrfEditor.exe -ArgumentList '--convert','--quiet','--language','en-ueb1',"$dir\test.txt" -PassThru -Wait
+          "exit code $($p.ExitCode)"
+          Get-ChildItem $dir -Recurse | Select-Object FullName, Length
+          $brf = Get-ChildItem $dir -Recurse -Filter *.brf | Select-Object -First 1
+          if (-not $brf) { Get-Content "$env:BRFEDITOR_HOME\brfeditor.log" -ErrorAction SilentlyContinue; throw "BrfEditor.exe made no BRF file" }
+          Get-Content $brf.FullName
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrfEditor-setup
+          path: dist/BrfEditor-*-setup.exe
+          if-no-files-found: error
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BrfEditor-*-setup.exe

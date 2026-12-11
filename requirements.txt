@@ -1,0 +1,5 @@
+# BRF Editor - Python packages (build.cmd installs them into .venv)
+wxPython>=4.2.2
+python-docx>=1.1
+# speaks through NVDA, JAWS or other screen readers (Windows only)
+accessible_output2>=0.17; sys_platform == "win32"
