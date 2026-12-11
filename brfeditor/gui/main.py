@@ -656,9 +656,19 @@ class MainFrame(wx.Frame):
         tab.engine.reset()
         if not tab.sixkey and tab.kind == "doc":
             tab.flush_word()
+        extra = ""
+        if tab.sixkey and tab.kind == "brf" and tab.view == "translated":
+            tab.set_view("ascii")                   # the language view is read only
+            extra = " Braille ASCII view."
         self.update_titles()
         self.update_status()
-        speech.speak("Six-key input on" if tab.sixkey else "Six-key input off")
+        if tab.sixkey:
+            sk = self.settings["sixkey"]
+            keys = " ".join(sk["keys"].get(str(i), "") for i in range(1, 7))
+            speech.speak(f"Six-key input on. Keys {keys} are dots 1 to 6, {sk['backspace_key']} is backspace, "
+                         f"{sk['enter_key']} is new line.{extra}")
+        else:
+            speech.speak("Six-key input off. Normal typing.")
 
     def on_speak_line(self, _evt):
         tab = self.tab
