@@ -484,8 +484,15 @@ class BrfTab(DocTab):
         super().after_move(line_keys)
         n = self.caret_line()
         if not line_keys:
-            if self.view != "translated" and self.settings.get("speak_cell_on_move"):
-                speech.speak(self.cell_at_caret(), interrupt=False)
+            if self.view != "translated":
+                said = []
+                if self.settings.get("speak_letter_on_move", True) and lou.available():
+                    said.append(self.letter_at_caret())
+                if self.settings.get("speak_cell_on_move"):
+                    said.append(self.cell_at_caret())
+                said = [x for i, x in enumerate(said) if x and x not in said[:i]]
+                if said:
+                    speech.speak(", ".join(said))
             return
         if n == self._last_line:
             return
@@ -551,6 +558,27 @@ class BrfTab(DocTab):
         word = cells[a: b if b >= 0 else len(cells)]
         return self.translator.to_text(word)
 
+    def letter_at_caret(self, col: int | None = None) -> str:
+        """The letter of the language that the cell at the caret (or at col) stands for."""
+        n = self.caret_line()
+        col = self.caret_col() if col is None else col
+        if self.view == "translated":
+            t = self.line_text(n)
+            return t[col] if 0 <= col < len(t) else "end of line"
+        cells = self.braille_line(n)
+        if col >= len(cells):
+            return "end of line"
+        if col < 0:
+            return ""
+        if not cells[col].strip(brl.BLANK):
+            return "space"
+        a = cells.rfind(brl.BLANK, 0, col) + 1
+        b = cells.find(brl.BLANK, col)
+        try:
+            return self.translator.letter_at(cells[a: b if b >= 0 else len(cells)], col - a)
+        except lou.LouisError as e:
+            return str(e)
+
     def cell_at_caret(self) -> str:
         n, col = self.caret_line(), self.caret_col()
         if self.view == "translated":
@@ -566,8 +594,13 @@ class BrfTab(DocTab):
             ch = brl.mask_to_unicode(mask) if self.view == "dots" else brl.mask_to_ascii(
                 mask, self.page.get("letter_case", "lower"))
             self.insert(ch)
+            said = []
+            if self.settings.get("speak_letter_on_move", True) and lou.available():
+                said.append(self.letter_at_caret(self.caret_col() - 1))
             if self.settings["speak_typed_cells"]:
-                speech.speak(brl.describe_cell(chr(0x2800 + mask)))
+                said.append(brl.describe_cell(chr(0x2800 + mask)))
+            if any(said):
+                speech.speak(", ".join(x for x in said if x))
         elif what == "space":
             self.insert(brl.BLANK if self.view == "dots" else " ")
             speech.speak("space")

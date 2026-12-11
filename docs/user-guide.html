@@ -81,9 +81,12 @@ to the Braille ASCII view on the same line and tells you; <kbd>Ctrl+3</kbd> take
 <li><kbd>Ctrl+G</kbd>: go to a page. <kbd>Ctrl+L</kbd>: go to a line.</li>
 <li><kbd>Ctrl+F</kbd>, <kbd>F3</kbd> and <kbd>Shift+F3</kbd>: find. In the language view you search the language text.</li>
 </ul>
-<p>Hearing the braille: <kbd>F5</kbd> speaks the line in the language, <kbd>F6</kbd> the word, and <kbd>F7</kbd>
-the dots of the cell at the cursor. In Settings you can have a line's language text spoken whenever you move to
-it, and a cell's dots spoken whenever you move left or right.</p>
+<p>Hearing the braille: <kbd>F5</kbd> speaks the line in the language, <kbd>F6</kbd> the word, <kbd>F7</kbd>
+the dots of the cell at the cursor, and <kbd>F8</kbd> the letter of the language that the cell stands for. When you
+move left or right in braille, and when you type a cell with six-key input, BRF Editor says that letter of the
+language: ಕ for ⠅, the vowel ಆ for the vowel sign ⠜, "halant" for dot 4, "number sign" for the number sign. In
+Settings you can turn this off, have a line's language text spoken whenever you move to it, and have a cell's
+dots spoken whenever you move left or right.</p>
 <p>File, "Save the language text as a document" saves the back-translated text as .txt or .docx.
 Braille, "Back-translate into a Unicode document" (<kbd>Ctrl+Shift+T</kbd>) opens it as a new document tab.</p>
 
@@ -210,6 +213,7 @@ The liblouis table for Tamil has no punctuation, digits or English letters; BRF 
 <li>Numbers in back-translated text: Western digits or the digits of the language.</li>
 <li>View of a BRF file when it opens: language text, Braille ASCII or braille dots.</li>
 <li>Speak the language text of a braille line when the cursor moves to it.</li>
+<li>Speak the letter of the language for the cell at the cursor and each cell typed (on at first).</li>
 <li>Speak the dots of the cell when the cursor moves left or right in braille.</li>
 <li>Speak the dots of each cell typed with six-key input.</li>
 <li>Text of the language typed in a braille view becomes braille when you leave the line.</li>
@@ -263,7 +267,8 @@ The liblouis table for Tamil has no punctuation, digits or English letters; BRF 
 <ul>
 <li><kbd>Ctrl+Shift+L</kbd> Language</li>
 <li><kbd>Ctrl+Shift+K</kbd> Six-key input on or off</li>
-<li><kbd>F5</kbd> Speak the line in the language; <kbd>F6</kbd> the word; <kbd>F7</kbd> the dots of the cell</li>
+<li><kbd>F5</kbd> Speak the line in the language; <kbd>F6</kbd> the word; <kbd>F7</kbd> the dots of the cell;
+<kbd>F8</kbd> the letter of the language</li>
 <li><kbd>Ctrl+Shift+I</kbd> Insert text in braille</li>
 <li><kbd>Ctrl+Shift+F</kbd> Braille information and problems</li>
 <li><kbd>Ctrl+Shift+B</kbd> Show the document in braille</li>
@@ -283,8 +288,10 @@ view; press <kbd>Ctrl+1</kbd>. From version 1.1, typing there moves you to Brail
 <li><strong>Six-key cells come out wrong.</strong> The keyboard may not send all the keys pressed together. Try
 another keyboard.</li>
 <li><strong>A word reads wrongly in the language view.</strong> Reading braille back is partly guessing, because
-some cells mean two things. Cases left: in Tamil and Kannada a cell standing alone can be a letter or a colon, and
-in Punjabi letters with a nukta (ਸ਼ ਖ਼ ਗ਼) are read back without it. The braille itself is right; the language
+some cells mean two things. In Bharati braille the number sign (dots 3456) is also the letter ಣ ण ண: inside a word it is
+read as the letter (ಗುಣಿ, ಕಾಣದ), and at the start of a word followed by a-j cells as a number. Cases left: a word
+that starts with ಣ is read as a number; ಫ at the end of a word (dots 235) is read as "!"; in Tamil and Kannada a
+cell standing alone can be a letter or a colon; and in Punjabi letters with a nukta (ਸ਼ ਖ਼ ਗ਼) are read back without it. The braille itself is right; the language
 text is only a help for reading.</li>
 <li><strong>Older liblouis.</strong> With the older liblouis of an old NVDA, some Hindi vowels come back wrong
 (है as हॅ). The liblouis that comes with BRF Editor (3.40) does not have this problem.</li>

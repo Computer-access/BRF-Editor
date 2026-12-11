@@ -60,6 +60,7 @@ Ctrl+Shift+K  Six-key input on or off
 F5  Speak the current line in the language
 F6  Speak the current word in the language
 F7  Speak the dots of the cell at the cursor
+F8  Speak the letter of the language that the cell at the cursor stands for
 Ctrl+Shift+B  Show a document in braille (a new BRF file)
 Ctrl+Shift+T  Back-translate a BRF file into a new Unicode document
 Ctrl+Shift+I  Insert text of the language in braille at the cursor
@@ -197,6 +198,7 @@ class MainFrame(wx.Frame):
         item(b, "Speak the &line in the language\tF5", self.on_speak_line)
         item(b, "Speak the &word in the language\tF6", self.on_speak_word)
         item(b, "Speak the &dots of the cell\tF7", self.on_speak_cell)
+        item(b, "Speak the le&tter in the language\tF8", self.on_speak_letter)
         b.AppendSeparator()
         item(b, "&Insert text in braille...\tCtrl+Shift+I", self.on_insert_braille)
         item(b, "Braille &information (pages, lines, problems)\tCtrl+Shift+F", self.on_braille_info)
@@ -739,6 +741,14 @@ class MainFrame(wx.Frame):
             pend = tab.pending_braille()
             if pend:
                 speech.speak(tab.translator.to_text(pend))
+
+    def on_speak_letter(self, _evt):
+        tab = self.tab
+        if tab and tab.kind == "brf":
+            speech.speak(tab.letter_at_caret() or "no braille here")
+        elif tab:
+            pend = tab.pending_braille()
+            speech.speak(tab.translator.letter_at(pend, len(pend) - 1) if pend else "no cells typed")
 
     def on_speak_cell(self, _evt):
         tab = self.tab

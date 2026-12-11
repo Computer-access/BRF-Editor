@@ -100,6 +100,26 @@ class WindowTests(unittest.TestCase):
         tab.modified = False
         self.frame.close_tab(tab)
 
+    def test_letter_of_the_language_is_spoken(self):
+        from brfeditor.gui.tabs import BrfTab
+        from brfeditor.translator import Translator
+        tab = self.frame.new_tab(BrfTab)
+        tab.set_language("kn")
+        tab.text.SetValue(brf.brl.unicode_to_ascii(Translator("kn").to_cells("ಗುಣಿ ಕಾಣದ")))
+        tab.text.SetInsertionPoint(7)                   # the cell of ಣ in ಕಾಣದ
+        self.assertEqual(tab.letter_at_caret(), "ಣ")
+        tab.after_move(False)
+        self.assertEqual(speech.spoken[-1], "ಣ")
+        tab.text.SetInsertionPoint(4)
+        self.assertEqual(tab.letter_at_caret(), "space")
+        tab.sixkey = True
+        self.frame.set_view("ascii")
+        tab.text.SetInsertionPointEnd()
+        tab.sixkey_event("cell", 0b1)                    # dot 1: ಅ
+        self.assertTrue(speech.spoken[-1].startswith("ಅ"), speech.spoken[-1])
+        tab.modified = False
+        self.frame.close_tab(tab)
+
     def test_new_brf_file_can_be_typed_in(self):
         from brfeditor.gui.tabs import BrfTab
         tab = self.frame.new_tab(BrfTab)

@@ -119,6 +119,12 @@ class TranslationTests(unittest.TestCase):
         ("bn", "ঋষি এলেন, গেলেন; শ্রী জ্ঞান (ভাষা) 2026?"),
         ("gu", "ઋષિ આવ્યા, ગયા; શ્રી જ્ઞાન (ભાષા) 2026?"),
         ("or", "ଋଷି ଆସିଲେ, ଗଲେ; ଶ୍ରୀ (ଭାଷା) 2026?"),
+        # the number sign is also ಣ: inside a word it is the letter
+        ("kn", "ಗುಣಿ ಕಾಣದ ಹಣಚ ಹಣಬ ಕಣಗಿಲೆ ಬಾಣಹ ಮಣಿಗಳು ಗಣೇಶ"),
+        ("kn", "ಅಣ್ಣ ಕಣ್ಣು ಹಣ್ಣಿನ ಪುಣ್ಯ ಕಣ್ವ 2026ರಲ್ಲಿ 10-20 (5)"),
+        ("hi", "गणित अण्णा पुण्य कणिका (5) 10-20"),
+        ("ta", "கண்ணன் மணி பணம்"),
+        ("te", "గుణం కణ్వ మణి"),
         ("en-ueb2", "The children were knowledgeable."),
         ("en-ueb1", "Braille, 2026."),
     ]
@@ -148,6 +154,13 @@ class TranslationTests(unittest.TestCase):
     def test_native_digits(self):
         tr = Translator("kn", digits="native")
         self.assertEqual(tr.to_text(tr.to_cells("12")), "೧೨")
+
+    def test_letter_of_each_cell(self):
+        tr = Translator("kn")
+        self.assertEqual([tr.letter_at(tr.to_cells("ಕಾಣದ"), i) for i in range(4)], ["ಕ", "ಆ", "ಣ", "ದ"])
+        self.assertEqual(tr.letter_at(tr.to_cells("ಕನ್ನಡ"), 1), "halant")
+        self.assertEqual([tr.letter_at(tr.to_cells("12"), i) for i in range(3)][0], "number sign")
+        self.assertEqual(tr.letter_at("⠅", 5), "")
 
     def test_no_character_codes_in_braille(self):
         # a character the table has no rule for used to be written as its code ('\x20b9')
