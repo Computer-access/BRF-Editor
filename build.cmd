@@ -14,16 +14,26 @@ echo.
 echo ===== BRF Editor : build =====
 
 rem ---------- Python ----------
-set "PY="
-where py >nul 2>nul && set "PY=py -3"
-if not defined PY ( where python >nul 2>nul && set "PY=python" )
+rem BRF_PYTHON may name python.exe; otherwise the python.exe on PATH, otherwise the py launcher.
+set "PY=%BRF_PYTHON%"
+if not defined PY for /f "delims=" %%P in ('where python 2^>nul') do (
+    if not defined PY echo %%P| findstr /i "WindowsApps" >nul || set "PY=%%P"
+)
+if not defined PY for %%V in (3.12 3.13 3) do (
+    if not defined PY for /f "delims=" %%P in ('py -%%V -c "import sys;print(sys.executable)" 2^>nul') do set "PY=%%P"
+)
 if not defined PY (
     echo [ERROR] Python 3 was not found. Install the 64-bit Python from https://www.python.org
     echo         and tick "Add python.exe to PATH", then run build.cmd again.
     goto :fail
 )
-for /f "delims=" %%B in ('!PY! -c "import struct;print(struct.calcsize('P')*8)"') do set "PY_BITS=%%B"
-for /f "delims=" %%V in ('!PY! -c "import sys;print(sys.version.split()[0])"') do set "PY_VER=%%V"
+set "PY_BITS="
+for /f "delims=" %%B in ('call "!PY!" -c "import struct;print(struct.calcsize('P')*8)"') do set "PY_BITS=%%B"
+for /f "delims=" %%V in ('call "!PY!" -c "import sys;print(sys.version.split()[0])"') do set "PY_VER=%%V"
+if not defined PY_BITS (
+    echo [ERROR] !PY! does not run.
+    goto :fail
+)
 if not "!PY_BITS!"=="64" (
     echo [ERROR] Python !PY_VER! is !PY_BITS!-bit. BRF Editor needs 64-bit Python ^(liblouis is 64-bit^).
     goto :fail
@@ -32,7 +42,7 @@ echo [ok] Python !PY_VER! 64-bit
 
 if not exist ".venv\Scripts\python.exe" (
     echo [..] creating the virtual environment .venv
-    !PY! -m venv .venv
+    "!PY!" -m venv .venv
     if errorlevel 1 ( echo [ERROR] could not create .venv & goto :fail )
 )
 fc /b requirements.txt .venv\requirements.stamp >nul 2>nul

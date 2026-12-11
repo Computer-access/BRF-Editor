@@ -70,8 +70,12 @@ def fix(text: str, positions: list[int], cells: str) -> str:
             prev_is_cons = _is_consonant(prev) or (
                 _block(prev) and _block(prev)[1] == NUKTA and len(out) > 1 and _is_consonant(out[-2]))
             if prev_is_cons and _block(prev)[0] == b[0]:
-                explicit_a = pos > 0 and pos - 1 < len(cells) and ord(cells[pos - 1]) == A_CELL \
-                    and out_pos[-1] < pos - 1
+                # an a cell (dots 1) written between the consonant and this vowel keeps the vowel
+                # independent (ga-e).  Older liblouis gives the vowel the position of its own cell,
+                # 3.40 the position of the a cell, which its rule then takes with the vowel.
+                last = pos if b[1] != 0x05 else pos - 1     # अ is itself the a cell
+                explicit_a = any(0 <= j < len(cells) and ord(cells[j]) == A_CELL
+                                 for j in range(out_pos[-1] + 1, last + 1))
                 if not explicit_a:
                     sign = VOWEL_TO_SIGN[b[1]]
                     if sign is None:
