@@ -72,6 +72,17 @@ jobs:
           $brf = Get-ChildItem $dir -Recurse -Filter *.brf | Select-Object -First 1
           if (-not $brf) { Get-Content "$env:BRFEDITOR_HOME\brfeditor.log" -ErrorAction SilentlyContinue; throw "BrfEditor.exe made no BRF file" }
           Get-Content $brf.FullName
+          # Tamil: the table has no punctuation of its own; BRF Editor adds it from brfeditor\tables
+          $ta = "$env:RUNNER_TEMP\smoke-ta"
+          New-Item -ItemType Directory -Force $ta | Out-Null
+          Set-Content -Path "$ta\tamil.txt" -Value "தமிழ் நாடு, சென்னை? 123." -Encoding utf8
+          $p = Start-Process dist\BrfEditor\BrfEditor.exe -ArgumentList '--convert','--quiet','--language','ta',"$ta\tamil.txt" -PassThru -Wait
+          $brf = Get-ChildItem $ta -Recurse -Filter *.brf | Select-Object -First 1
+          if (-not $brf) { throw "No Tamil BRF file" }
+          $t = Get-Content $brf.FullName -Raw
+          $t
+          if ($t -match '\\x') { throw "The Tamil BRF holds character codes" }
+          if (-not $t.ToLower().Contains('#abc')) { throw "The Tamil BRF has no number: brfeditor\tables was not found" }
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4

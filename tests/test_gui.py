@@ -128,6 +128,50 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.frame.GetMenuBar().IsChecked(self.frame.ids["ascii"]), True)
         self.frame.set_view("translated")
 
+    def test_kannada_typed_in_braille_view_becomes_braille(self):
+        from brfeditor.gui.tabs import BrfTab
+        from brfeditor.translator import Translator
+        tab = self.frame.new_tab(BrfTab)
+        tab.set_language("kn")
+        tab.text.SetValue("ಕನ್ನಡ ಭಾಷೆ\nnext")
+        self.assertTrue(tab.convert_line(0))
+        expected = brf.brl.unicode_to_ascii(Translator("kn").to_cells("ಕನ್ನಡ ಭಾಷೆ"))
+        self.assertEqual(tab.line_text(0), expected)
+        self.assertEqual(tab.line_text(1), "next")
+        self.assertFalse(tab.convert_line(1))                 # braille ASCII stays as it is
+        tab.text.SetValue("ಕಮಲ")
+        tab.sync_from_text()                                   # saving translates what is left too
+        self.assertEqual(tab.doc.pages[0][0], Translator("kn").to_cells("ಕಮಲ"))
+        tab.modified = False
+        self.frame.close_tab(tab)
+
+    def test_insert_text_in_braille(self):
+        from brfeditor.gui.tabs import BrfTab
+        tab = self.frame.new_tab(BrfTab)
+        tab.set_language("kn")
+        lines = tab.braille_for_text("ಕನ್ನಡ " * 30)
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(len(l) <= 40 for l in lines))
+        tab.text.SetValue("x")
+        tab.text.SetInsertionPointEnd()
+        tab.insert_braille_lines(lines)
+        self.assertEqual(tab.text.GetNumberOfLines(), len(lines) + 1)
+        tab.modified = False
+        self.frame.close_tab(tab)
+
+    def test_open_pef_and_braille_text(self):
+        d = brf.BrfDocument([["⠁⠃⠉"], ["⠙⠑"]])
+        for name, fmt in (("book.pef", "pef"), ("book.txt", "unicode")):
+            p = self.tmp / name
+            brf.write(d, p, fmt)
+            self.assertTrue(self.frame.open_path(p))
+            tab = self.frame.tab
+            self.assertEqual(tab.kind, "brf")
+            tab.sync_from_text()
+            self.assertEqual(tab.doc.pages, d.pages)
+            tab.modified = False
+            self.frame.close_tab(tab)
+
     def test_sixkey_in_document_gives_kannada(self):
         from brfeditor.gui.tabs import UnicodeTab
         from brfeditor.translator import Translator

@@ -30,6 +30,7 @@ class Result:
     pages: int = 0
     error: str = ""
     skipped: bool = False
+    left_out: str = ""      # characters that have no braille in the table
 
 
 def expand(paths) -> list[Path]:
@@ -76,11 +77,12 @@ def convert_file(src: Path, settings: Settings, translator: Translator | None = 
             n += 1
     try:
         tr = translator or Translator(opts.get("language") or settings["language"], settings["digits"])
+        tr.left_out.clear()
         blocks = documents.open_document(src, settings["text_paragraphs"])
         doc = brf.layout(blocks, tr.to_cells, page)
         target.parent.mkdir(parents=True, exist_ok=True)
         brf.write(doc, target, opts.get("format", "brf"), page, title=src.stem)
-        return Result(src, target, len(doc.pages))
+        return Result(src, target, len(doc.pages), left_out=tr.left_out_message())
     except Exception as e:          # one bad file must not stop the others
         log.exception("batch: %s", src)
         return Result(src, None, error=str(e) or e.__class__.__name__)
@@ -105,6 +107,9 @@ def summary(results: list[Result]) -> str:
     lines = [f"{len(ok)} of {len(results)} files converted."]
     for r in bad:
         lines.append(f"Not converted: {r.source.name}: {r.error}")
+    for r in ok:
+        if r.left_out:
+            lines.append(f"{r.source.name}: {r.left_out}")
     if ok:
         folders = sorted({str(r.target.parent) for r in ok})
         lines.append("Saved in: " + "; ".join(folders))

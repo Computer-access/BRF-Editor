@@ -136,6 +136,9 @@ class DocTab(wx.Panel):
         return self.sixkey and self.text.IsEditable()
 
     def on_key_down(self, evt):
+        code = evt.GetKeyCode()
+        if (code in NAV_KEYS or code in (wx.WXK_LEFT, wx.WXK_RIGHT)) and getattr(self, "word", None):
+            self.flush_word()                       # the typed word goes where it was typed
         if self.sixkey_allowed() and not (evt.ControlDown() or evt.AltDown() or evt.CmdDown()):
             k = key_name(evt)
             if k and self.engine.key_down(k):
@@ -158,8 +161,15 @@ class DocTab(wx.Panel):
                     self.sixkey_event(*res)
                     return
         evt.Skip()
-        if evt.GetKeyCode() in NAV_KEYS or evt.GetKeyCode() in (wx.WXK_LEFT, wx.WXK_RIGHT):
-            wx.CallAfter(self.after_move, evt.GetKeyCode() in NAV_KEYS)
+        code = evt.GetKeyCode()
+        if code in NAV_KEYS or code in (wx.WXK_LEFT, wx.WXK_RIGHT):
+            wx.CallAfter(self.after_move, code in NAV_KEYS)
+        elif not (evt.ControlDown() or evt.AltDown()) and is_typing_key(evt):
+            wx.CallAfter(self.after_typing)
+
+    def after_typing(self) -> None:
+        """Called after a key that changed the text."""
+        self.frame.update_status()
 
     def after_move(self, line_keys: bool) -> None:
         self.frame.update_status()
@@ -362,8 +372,37 @@ class BrfTab(DocTab):
             if PAGE_MARK_RX.match(line):
                 pages.append([])
                 continue
-            pages[-1].append(brl.ascii_to_unicode(line.rstrip()).replace(" ", brl.BLANK))
+            pages[-1].append(brf.to_cells(line.rstrip(), self.typed_text_translator()))
         self.doc = brf.BrfDocument(pages)
+
+    def typed_text_translator(self):
+        """Translates text of the language typed into a braille view (None without liblouis)."""
+        if not lou.available():
+            return None
+        return self.translator.to_cells
+
+    def convert_line(self, n: int) -> bool:
+        """Text of the language typed on line n of a braille view becomes braille, in place."""
+        if self.view == "translated" or n < 0 or n >= self.text.GetNumberOfLines() \
+                or not self.settings.get("translate_typed_text", True):
+            return False
+        t = self.line_text(n)
+        if PAGE_MARK_RX.match(t) or not brf.has_text_to_translate(t):
+            return False
+        cells = brf.to_cells(t, self.typed_text_translator()).rstrip(brl.BLANK)
+        new = cells if self.view == "dots" else brl.unicode_to_ascii(cells, self.page.get("letter_case", "lower"))
+        start = self.text.XYToPosition(0, n)
+        if start < 0:
+            return False
+        caret_line = self.caret_line()
+        caret = self.text.GetInsertionPoint()
+        self.text.Replace(start, start + len(t), new)
+        if caret_line == n:
+            self.text.SetInsertionPoint(start + len(new))
+        else:
+            self.text.SetInsertionPoint(caret + (len(new) - len(t) if caret_line > n else 0))
+        speech.speak("Translated into braille: " + brl.unicode_to_ascii(cells), interrupt=False)
+        return True
 
     def set_view(self, view: str) -> None:
         if view == self.view:
@@ -441,13 +480,44 @@ class BrfTab(DocTab):
 
     # reading aloud ------------------------------------------------------------
     def after_move(self, line_keys: bool) -> None:
+        self.leave_edit_line()
         super().after_move(line_keys)
         n = self.caret_line()
-        if not line_keys or n == self._last_line:
+        if not line_keys:
+            if self.view != "translated" and self.settings.get("speak_cell_on_move"):
+                speech.speak(self.cell_at_caret(), interrupt=False)
+            return
+        if n == self._last_line:
             return
         self._last_line = n
         if self.view != "translated" and self.settings["speak_line_translation"] and lou.available():
             self.speak_line(n)
+
+    def leave_edit_line(self) -> None:
+        """When the caret has left the line being typed, its text of the language becomes braille."""
+        n = self.caret_line()
+        old = getattr(self, "_edit_line", None)
+        if old is not None and old != n:
+            self.convert_line(old)
+        self._edit_line = n
+
+    def after_typing(self) -> None:
+        self.leave_edit_line()
+        super().after_typing()
+        if self.view == "translated":
+            return
+        n = self.caret_line()
+        width = int(self.page.get("cells_per_line", 40))
+        t = self.line_text(n)
+        if PAGE_MARK_RX.match(t) or brf.has_text_to_translate(t):
+            return
+        if len(t.rstrip()) > width:
+            if getattr(self, "_warned_line", None) != n:
+                self._warned_line = n
+                wx.Bell()
+                speech.speak(f"Line longer than {width} cells", interrupt=False)
+        elif getattr(self, "_warned_line", None) == n:
+            self._warned_line = None
 
     def speak_line(self, n: int | None = None) -> None:
         n = self.caret_line() if n is None else n
@@ -509,11 +579,32 @@ class BrfTab(DocTab):
             speech.speak("new line")
         self.frame.update_status()
 
+    # text of the language put into braille ------------------------------------------
+    def braille_for_text(self, text: str, wrap: bool = True) -> list[str]:
+        """Lines of Unicode braille for text of the language, wrapped to the page width."""
+        width = int(self.page.get("cells_per_line", 40))
+        out: list[str] = []
+        for line in text.replace("\r\n", "\n").split("\n"):
+            cells = self.translator.to_cells(line.strip()) if line.strip() else ""
+            out.extend(brf.wrap_cells(cells, width) if (wrap and cells) else [cells])
+        return out
+
+    def insert_braille_lines(self, lines: list[str]) -> None:
+        case = self.page.get("letter_case", "lower")
+        shown = [l if self.view == "dots" else brl.unicode_to_ascii(l, case) for l in lines]
+        prefix = "\n" if self.caret_col() > 0 else ""
+        self.text.WriteText(prefix + "\n".join(shown))
+        self.modified = True
+        self.frame.update_titles()
+
     # saving ---------------------------------------------------------------------
     def save(self, path: Path, fmt: str | None = None) -> None:
+        typed_text = self.view != "translated" and brf.has_text_to_translate(self.text.GetValue())
         self.sync_from_text()
+        if typed_text:
+            self.render(keep_line=self.caret_line())    # show the braille that is saved
         brf.write(self.doc, path, fmt, self.page, title=Path(path).stem)
-        if fmt in (None, "brf", "brl"):
+        if fmt in (None, "brf", "brl", "unicode"):
             self.path = Path(path)
             self.modified = False
 

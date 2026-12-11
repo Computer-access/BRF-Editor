@@ -96,8 +96,8 @@ class PagePanel(wx.ScrolledWindow):
         self.runover = _spin(self, s, "&Runover indent (blank cells):", p["runover_indent"], 0, 10)
         self.blank_paras = _check(self, s, "&Blank line between paragraphs", p["blank_line_between_paragraphs"])
         self.headings = _choice(self, s, "&Headings:", HEADING_CHOICES, p["headings"])
-        self.blank_heads = _check(self, s, "Blank line be&fore headings", p["blank_line_around_headings"])
-        self.breaks = _check(self, s, "Page breaks of the document start a new braille &page", p["keep_page_breaks"])
+        self.blank_heads = _check(self, s, "Blank line bef&ore headings", p["blank_line_around_headings"])
+        self.breaks = _check(self, s, "Page breaks of the document start a new braille pa&ge", p["keep_page_breaks"])
         self.case = _choice(self, s, "Le&tters in the BRF file:", CASE_CHOICES, p["letter_case"])
         self.ff = _check(self, s, "Form feed after the last page (Duxbury and embossers expect it)", p["form_feed_at_end"])
         self.nl = _choice(self, s, "Line &ends:", LINE_END_CHOICES, p["line_ending"])
@@ -175,7 +175,11 @@ class SettingsDialog(wx.Dialog):
         self.speak_line = _check(g, gs, "&Speak the language text of a braille line when the cursor moves to it",
                                  st["speak_line_translation"])
         self.speak_cells = _check(g, gs, "Speak the &dots of each cell typed with six-key input", st["speak_typed_cells"])
-        self.paragraphs = _choice(g, gs, "&Text files (.txt, .rtf):", PARAGRAPH_CHOICES, st["text_paragraphs"])
+        self.speak_move = _check(g, gs, "Speak the dots of the cell when the cursor &moves left or right in braille",
+                                 st.get("speak_cell_on_move", False))
+        self.translate_typed = _check(g, gs, "Text of the language &typed in a braille view becomes braille when you "
+                                      "leave the line", st.get("translate_typed_text", True))
+        self.paragraphs = _choice(g, gs, "Paragraphs in te&xt files (.txt, .rtf):", PARAGRAPH_CHOICES, st["text_paragraphs"])
         g.SetSizer(gs)
         self.book.AddPage(g, "General")
 
@@ -252,6 +256,8 @@ class SettingsDialog(wx.Dialog):
         st["view"] = _value(self.view)
         st["speak_line_translation"] = self.speak_line.GetValue()
         st["speak_typed_cells"] = self.speak_cells.GetValue()
+        st["speak_cell_on_move"] = self.speak_move.GetValue()
+        st["translate_typed_text"] = self.translate_typed.GetValue()
         st["text_paragraphs"] = _value(self.paragraphs)
         st["page"] = self.page.get()
         sk = st["sixkey"]
@@ -316,7 +322,7 @@ class BatchDialog(wx.Dialog):
         bt = settings["batch"]
         self.language = _choice(self, s, "Braille &language:", translator.language_choices(),
                                 bt.get("language") or settings["language"])
-        self.format = _choice(self, s, "Braille f&ormat:", [(k, t) for k, t, _ in brf.EXPORT_FORMATS], bt.get("format", "brf"))
+        self.format = _choice(self, s, "Braille forma&t:", [(k, t) for k, t, _ in brf.EXPORT_FORMATS], bt.get("format", "brf"))
         self.output = _choice(self, s, "&Save the braille files:", OUTPUT_CHOICES, bt.get("output", "same"))
         self.save_defaults = _check(self, s, "Re&member these choices for the Explorer context menu", False)
         btns = wx.BoxSizer(wx.HORIZONTAL)
@@ -357,3 +363,41 @@ class BatchDialog(wx.Dialog):
 
     def options(self) -> dict:
         return {"language": _value(self.language), "format": _value(self.format), "output": _value(self.output)}
+
+
+class InsertBrailleDialog(wx.Dialog):
+    """Text of the language, translated into braille and put into the BRF file at the cursor."""
+
+    def __init__(self, parent, language_label: str):
+        super().__init__(parent, title="Insert text in braille", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        s = wx.BoxSizer(wx.VERTICAL)
+        s.Add(wx.StaticText(self, label=f"&Text to put in braille ({language_label}):"), 0, wx.ALL, 6)
+        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE, size=(460, 160), name="Text to put in braille")
+        s.Add(self.text, 1, wx.EXPAND | wx.ALL, 6)
+        self.wrap = _check(self, s, "&Wrap the braille to the line length of the page", True)
+        _buttons(self, s)
+        self.SetSizerAndFit(s)
+        self.text.SetFocus()
+
+
+class EmbossDialog(wx.Dialog):
+    """Printer (embosser), copies and pages."""
+
+    def __init__(self, parent, printers: list[str], printer: str, pages: int, copies: int = 1):
+        super().__init__(parent, title="Emboss")
+        s = wx.BoxSizer(wx.VERTICAL)
+        choices = [(p, p) for p in printers]
+        self.printer = _choice(self, s, "&Embosser (printer):", choices, printer)
+        self.copies = _spin(self, s, "&Copies:", copies, 1, 99)
+        self.first = _spin(self, s, "&From page:", 1, 1, max(1, pages))
+        self.last = _spin(self, s, "&To page:", pages, 1, max(1, pages))
+        s.Add(wx.StaticText(self, label="Set the embosser to the same cells per line and lines per page "
+                                        "as the page setup of this file."), 0, wx.ALL, 6)
+        btns = wx.BoxSizer(wx.HORIZONTAL)
+        ok = wx.Button(self, wx.ID_OK, "E&mboss")
+        ok.SetDefault()
+        btns.Add(ok, 0, wx.ALL, 4)
+        btns.Add(wx.Button(self, wx.ID_CANCEL, "Cancel"), 0, wx.ALL, 4)
+        s.Add(btns, 0, wx.ALIGN_RIGHT | wx.ALL, 6)
+        self.SetSizerAndFit(s)
+        self.printer.SetFocus()
