@@ -100,6 +100,34 @@ class WindowTests(unittest.TestCase):
         tab.modified = False
         self.frame.close_tab(tab)
 
+    def test_new_brf_file_can_be_typed_in(self):
+        from brfeditor.gui.tabs import BrfTab
+        tab = self.frame.new_tab(BrfTab)
+        self.assertEqual(tab.view, "ascii")             # not the read-only language view
+        self.assertTrue(tab.text.IsEditable())
+        tab.text.WriteText("hello")
+        self.assertEqual(tab.text.GetValue(), "hello")
+        tab.modified = False
+        self.frame.close_tab(tab)
+
+    def test_typing_in_language_view_switches_to_braille_ascii(self):
+        t = self.brf_tab()
+        self.frame.set_view("translated")
+        self.assertFalse(t.text.IsEditable())
+        nav = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+        nav.SetKeyCode(wx.WXK_DOWN)
+        t.on_key_down(nav)                              # moving keeps the view
+        self.assertEqual(t.view, "translated")
+        key = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+        key.SetKeyCode(ord("A"))
+        key.SetUnicodeKey(ord("a"))
+        t.on_key_down(key)
+        self.assertEqual(t.view, "ascii")
+        self.assertTrue(t.text.IsEditable())
+        self.assertIn("read only", speech.spoken[-1])
+        self.assertEqual(self.frame.GetMenuBar().IsChecked(self.frame.ids["ascii"]), True)
+        self.frame.set_view("translated")
+
     def test_sixkey_in_document_gives_kannada(self):
         from brfeditor.gui.tabs import UnicodeTab
         from brfeditor.translator import Translator

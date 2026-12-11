@@ -33,6 +33,17 @@ def key_name(evt) -> str:
     return ""
 
 
+EDIT_KEYS = {wx.WXK_BACK, wx.WXK_DELETE, wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER, wx.WXK_NUMPAD_DELETE}
+
+
+def is_typing_key(evt) -> bool:
+    """A key that would change the text: a character, space, backspace, delete or enter."""
+    if evt.GetKeyCode() in EDIT_KEYS:
+        return True
+    k = key_name(evt)
+    return bool(k) and k.isprintable()
+
+
 class DocTab(wx.Panel):
     """Base: a text field, a file path, a language and page settings of its own."""
     kind = "doc"
@@ -285,12 +296,29 @@ class BrfTab(DocTab):
         else:
             self.doc = doc or brf.BrfDocument([[]])
         self.view = self.settings["view"]
-        if self.view == "translated" and not lou.available():
-            self.view = "ascii"
+        if self.view == "translated" and (not lou.available() or (not path and doc is None)):
+            self.view = "ascii"                  # a new, empty file is for typing: the language view is read only
         self._translated_cache: dict = {}
         self._marks_cache = None
         self.render()
         self.text.SetInsertionPoint(0)
+
+    # typing in the read-only language view --------------------------------
+    def on_key_down(self, evt):
+        if self.view == "translated" and not (evt.ControlDown() or evt.AltDown() or evt.CmdDown()) \
+                and is_typing_key(evt):
+            self.leave_language_view()
+            return                                  # the key is not typed: the view has just changed
+        super().on_key_down(evt)
+
+    def leave_language_view(self) -> None:
+        """The language text cannot be edited: go to Braille ASCII and say so."""
+        self.engine.reset()
+        self.set_view("ascii")
+        self.frame.update_titles()
+        self.frame.update_status()
+        speech.speak("The language text view is read only. Now in Braille ASCII: type here. "
+                     "Control 3 goes back to the language text.")
 
     # views ------------------------------------------------------------------
     def render(self, keep_line: int | None = None) -> None:
@@ -406,7 +434,10 @@ class BrfTab(DocTab):
         page, line, total = self.position()
         if line == 0:
             return f"Page break before page {page} of {total}"
-        return f"Page {page} of {total}, line {line}, cell {self.caret_col() + 1}"
+        s = f"Page {page} of {total}, line {line}, cell {self.caret_col() + 1}"
+        if self.view == "translated":
+            s += ", read only (Ctrl+1 to edit)"
+        return s
 
     # reading aloud ------------------------------------------------------------
     def after_move(self, line_keys: bool) -> None:
