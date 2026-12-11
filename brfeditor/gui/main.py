@@ -9,7 +9,7 @@ from pathlib import Path
 
 import wx
 
-from .. import batch, brf, documents, lou, speech
+from .. import batch, brf, documents, emboss, lou, speech
 from ..config import APP_NAME, APP_VERSION, BUNDLE_DIR, Settings
 from ..translator import language_name
 from . import dialogs
@@ -18,9 +18,11 @@ from .tabs import BrfTab, UnicodeTab
 log = logging.getLogger(__name__)
 
 BRF_WILDCARD = "Braille files (*.brf;*.brl)|*.brf;*.brl"
+BRAILLE_OPEN = ["*.brf", "*.brl", "*.pef"]
 DOC_WILDCARD = "Documents|" + ";".join("*" + e for e in documents.OPEN_EXTENSIONS)
-OPEN_WILDCARD = ("All supported files|" + ";".join(["*.brf", "*.brl"] + ["*" + e for e in documents.OPEN_EXTENSIONS])
-                 + "|" + BRF_WILDCARD + "|" + DOC_WILDCARD + "|All files (*.*)|*.*")
+OPEN_WILDCARD = ("All supported files|" + ";".join(BRAILLE_OPEN + ["*" + e for e in documents.OPEN_EXTENSIONS])
+                 + "|Braille files (*.brf;*.brl;*.pef)|" + ";".join(BRAILLE_OPEN) + "|" + DOC_WILDCARD
+                 + "|All files (*.*)|*.*")
 SAVE_DOC_WILDCARD = ("Text, UTF-8 (*.txt)|*.txt|Markdown (*.md)|*.md|Word document (*.docx)|*.docx|"
                      "Rich text (*.rtf)|*.rtf")
 SAVE_DOC_EXTS = [".txt", ".md", ".docx", ".rtf"]
@@ -31,11 +33,12 @@ KEYS_HELP = """Keyboard commands of BRF Editor
 File
 Ctrl+N  New BRF file
 Ctrl+Shift+N  New Unicode document
-Ctrl+O  Open a BRF file or a document (txt, rtf, docx, md, odt, html, epub)
+Ctrl+O  Open a BRF, BRL or PEF file, or a document (txt, rtf, docx, md, odt, html, epub)
 Ctrl+S  Save
 Ctrl+Shift+S  Save as
 Ctrl+E  Export as BRF (from a document) or save a copy as BRF
 Ctrl+Shift+E  Export as another braille format (BRL, PEF, Unicode braille)
+Ctrl+P  Emboss: send the braille to an embosser
 Ctrl+W  Close the BRF file or document
 Ctrl+Tab, Ctrl+Shift+Tab  Next or previous open file
 
@@ -59,6 +62,14 @@ F6  Speak the current word in the language
 F7  Speak the dots of the cell at the cursor
 Ctrl+Shift+B  Show a document in braille (a new BRF file)
 Ctrl+Shift+T  Back-translate a BRF file into a new Unicode document
+Ctrl+Shift+I  Insert text of the language in braille at the cursor
+Ctrl+Shift+F  Braille information: pages, lines, cells and layout problems
+
+Typing in a BRF file
+In the Braille ASCII view letters and signs are braille characters (a is dot 1).
+Text of the language typed with its keyboard (Kannada, for example) becomes braille
+when you leave the line. In the language text view any typing key moves you to
+Braille ASCII. A sound and a message tell you when a line is longer than the page.
 
 Six-key input (default keys)
 F D S = dots 1 2 3, J K L = dots 4 5 6: press the keys of a cell together and release them.
@@ -70,12 +81,16 @@ Tools
 Ctrl+B  Batch convert documents to braille
 Ctrl+Shift+O  Settings
 F1  User guide
+Shift+F1  User guide in Kannada
 """
 
 
 class MainFrame(wx.Frame):
     def __init__(self, settings: Settings, files=()):
-        super().__init__(None, title=APP_NAME, size=(1000, 720))
+        size = tuple(settings.get("window", {}).get("size") or (1000, 720))
+        if len(size) != 2 or min(size) < 300:
+            size = (1000, 720)
+        super().__init__(None, title=APP_NAME, size=size)
         self.settings = settings
         self.untitled = {"brf": 0, "doc": 0}
         self.find_text = ""
@@ -132,6 +147,7 @@ class MainFrame(wx.Frame):
         item(f, "&Export as BRF...\tCtrl+E", self.on_export_brf)
         item(f, "Export as other braille &format...\tCtrl+Shift+E", self.on_export_other)
         item(f, "Save the &language text as a document...", self.on_save_translated)
+        item(f, "E&mboss...\tCtrl+P", self.on_emboss)
         f.AppendSeparator()
         item(f, "Page se&tup...", self.on_page_setup)
         f.AppendSeparator()
@@ -182,6 +198,9 @@ class MainFrame(wx.Frame):
         item(b, "Speak the &word in the language\tF6", self.on_speak_word)
         item(b, "Speak the &dots of the cell\tF7", self.on_speak_cell)
         b.AppendSeparator()
+        item(b, "&Insert text in braille...\tCtrl+Shift+I", self.on_insert_braille)
+        item(b, "Braille &information (pages, lines, problems)\tCtrl+Shift+F", self.on_braille_info)
+        b.AppendSeparator()
         item(b, "Show the document in &braille\tCtrl+Shift+B", self.on_braille_preview)
         item(b, "&Back-translate into a Unicode document\tCtrl+Shift+T", self.on_back_translate)
         item(b, "&Reformat the BRF file to the page setup", self.on_reformat)
@@ -199,6 +218,7 @@ class MainFrame(wx.Frame):
 
         h = wx.Menu()
         item(h, "&User guide\tF1", self.on_help)
+        item(h, "ಬಳಕೆದಾರ ಕೈಪಿಡಿ (&Kannada user guide)\tShift+F1", lambda ev: self.on_help(ev, "kn"))
         item(h, "&Keyboard commands", self.on_keys)
         item(h, "&About BRF Editor", self.on_about)
         mb.Append(h, "&Help")
@@ -240,13 +260,16 @@ class MainFrame(wx.Frame):
                 return True
         try:
             wx.BeginBusyCursor()
-            if path.suffix.lower() in (".brf", ".brl", ".pef") or path.suffix.lower() not in documents.OPEN_EXTENSIONS:
-                if path.suffix.lower() == ".pef":
-                    raise documents.DocumentError("PEF files can be saved but not opened yet.")
+            ext = path.suffix.lower()
+            if ext in (".brf", ".brl", ".pef") or ext not in documents.OPEN_EXTENSIONS or (
+                    ext == ".txt" and brf.looks_like_braille(documents.read_text_file(path))):
                 tab = BrfTab(self.book, self, path=path)
+                if ext == ".pef":
+                    tab.path = None                   # PEF is saved as a new BRF file
+                    tab.untitled_name = path.stem + ".brf"
             else:
                 tab = UnicodeTab(self.book, self, path=path)
-        except (OSError, documents.DocumentError, lou.LouisError) as e:
+        except (OSError, ValueError, documents.DocumentError, lou.LouisError) as e:
             wx.EndBusyCursor()
             wx.MessageBox(f"{path.name} could not be opened.\n\n{e}", APP_NAME, wx.ICON_ERROR)
             return False
@@ -317,8 +340,11 @@ class MainFrame(wx.Frame):
                                      ".brf")
                 if not path:
                     return False
+            if not self.check_braille_layout(tab):
+                return False
+            fmt = {".brl": "brl", ".txt": "unicode"}.get(path.suffix.lower(), "brf")
             try:
-                tab.save(path, "brl" if path.suffix.lower() == ".brl" else "brf")
+                tab.save(path, fmt)
             except OSError as e:
                 wx.MessageBox(f"Not saved: {e}", APP_NAME, wx.ICON_ERROR)
                 return False
@@ -339,6 +365,23 @@ class MainFrame(wx.Frame):
         self.settings.add_recent(str(path))
         self.update_titles()
         speech.speak("Saved " + Path(path).name)
+        return True
+
+    def check_braille_layout(self, tab) -> bool:
+        """Before a BRF file is saved: lines or pages that are too long would emboss differently.
+        Returns False when the user cancels."""
+        tab.sync_from_text()
+        problems = brf.check_layout(tab.doc, tab.page)
+        if not problems:
+            return True
+        r = wx.MessageBox(" ".join(problems) + "\n\nAn embosser or Duxbury would break these lines and pages "
+                          "differently.\n\nYes: reformat the file to the page setup, then save.\n"
+                          "No: save it as it is.\nCancel: do not save.", APP_NAME,
+                          wx.YES_NO | wx.CANCEL | wx.ICON_WARNING)
+        if r == wx.CANCEL:
+            return False
+        if r == wx.YES:
+            self.reformat(tab)
         return True
 
     def ask_path(self, title, wildcard, default, ext, exts=None, index=0) -> Path | None:
@@ -371,12 +414,18 @@ class MainFrame(wx.Frame):
             return tab.doc
         try:
             wx.BeginBusyCursor()
-            return tab.to_braille()
+            tab.translator.left_out.clear()
+            doc = tab.to_braille()
         except lou.LouisError as e:
             wx.MessageBox(str(e), APP_NAME, wx.ICON_ERROR)
             return None
         finally:
             wx.EndBusyCursor()
+        msg = tab.translator.left_out_message()
+        if msg and msg != getattr(tab, "_left_out_told", ""):
+            tab._left_out_told = msg                    # told once for each document
+            wx.MessageBox(msg + ".", APP_NAME, wx.ICON_WARNING)
+        return doc
 
     def export(self, fmt: str | None) -> None:
         tab = self.tab
@@ -752,6 +801,90 @@ class MainFrame(wx.Frame):
             return
         self.reformat(tab)
 
+    def on_insert_braille(self, _evt):
+        tab = self.tab
+        if not tab or tab.kind != "brf":
+            speech.speak("Open a BRF file first")
+            return
+        if not lou.available():
+            wx.MessageBox(self.louis_error or "liblouis is not available.", APP_NAME, wx.ICON_ERROR)
+            return
+        with dialogs.InsertBrailleDialog(self, language_name(tab.language)) as d:
+            if d.ShowModal() != wx.ID_OK or not d.text.GetValue().strip():
+                return
+            text, wrap = d.text.GetValue(), d.wrap.GetValue()
+        if tab.view == "translated":
+            tab.set_view("ascii")
+            self.update_titles()
+        try:
+            lines = tab.braille_for_text(text, wrap)
+        except lou.LouisError as e:
+            wx.MessageBox(str(e), APP_NAME, wx.ICON_ERROR)
+            return
+        tab.insert_braille_lines(lines)
+        self.update_status()
+        speech.speak(f"Inserted {len(lines)} braille lines")
+
+    def on_braille_info(self, _evt):
+        tab = self.tab
+        if not tab:
+            return
+        if tab.kind == "brf":
+            tab.sync_from_text()
+            doc = tab.doc
+        else:
+            doc = self.braille_of_tab(tab)
+            if doc is None:
+                return
+        p = dict(tab.page)
+        cells = sum(len(l.rstrip(brf.BLANK)) for l in doc.all_lines())
+        problems = brf.check_layout(doc, p)
+        text = (f"{len(doc.pages)} braille pages, {doc.line_count} lines, {cells} cells.\n"
+                f"Page setup: {p.get('cells_per_line', 40)} cells per line, {p.get('lines_per_page', 25)} lines per page.\n"
+                f"Language: {language_name(tab.language)}.\n"
+                + (" ".join(problems) if problems else "Every line and page fits the page setup."))
+        wx.MessageBox(text, "Braille information")
+
+    def on_emboss(self, _evt):
+        tab = self.tab
+        if not tab:
+            return
+        if not emboss.available():
+            wx.MessageBox("Embossing works on Windows, with the embosser installed as a printer. You can also "
+                          "export a BRF file and emboss it with Duxbury or the embosser's own program.", APP_NAME)
+            return
+        printers = emboss.printers()
+        if not printers:
+            wx.MessageBox("No printers are installed. Install the embosser's driver (or a Generic / Text Only "
+                          "printer on the embosser's port) and try again.", APP_NAME, wx.ICON_WARNING)
+            return
+        if tab.kind == "brf" and not self.check_braille_layout(tab):
+            return
+        doc = self.braille_of_tab(tab)
+        if doc is None:
+            return
+        em = self.settings.data.setdefault("emboss", {"printer": "", "copies": 1})
+        printer = em.get("printer") if em.get("printer") in printers else emboss.default_printer()
+        with dialogs.EmbossDialog(self, printers, printer, len(doc.pages), int(em.get("copies", 1))) as d:
+            if d.ShowModal() != wx.ID_OK:
+                return
+            printer = dialogs._value(d.printer)
+            copies, first, last = d.copies.GetValue(), d.first.GetValue(), d.last.GetValue()
+        em.update({"printer": printer, "copies": copies})
+        part = emboss.page_range(doc, first, last)
+        title = tab.path.stem if tab.path else (tab.untitled_name or "Braille")
+        try:
+            wx.BeginBusyCursor()
+            emboss.send(printer, emboss.braille_bytes(part, tab.page, copies), title)
+        except emboss.EmbossError as e:
+            wx.EndBusyCursor()
+            wx.MessageBox(str(e), APP_NAME, wx.ICON_ERROR)
+            return
+        wx.EndBusyCursor()
+        msg = f"Sent {len(part.pages)} pages to {printer}" + (f", {copies} copies" if copies > 1 else "")
+        self.SetStatusText(msg, 0)
+        speech.speak(msg)
+
     # ------------------------------------------------------------------ tools
     def on_batch(self, _evt):
         with dialogs.BatchDialog(self, self.settings) as d:
@@ -800,8 +933,8 @@ class MainFrame(wx.Frame):
         self.update_status()
         speech.speak("Settings saved")
 
-    def on_help(self, _evt):
-        guide = BUNDLE_DIR / "docs" / "user-guide.html"
+    def on_help(self, _evt, lang: str = "en"):
+        guide = BUNDLE_DIR / "docs" / ("user-guide-kn.html" if lang == "kn" else "user-guide.html")
         if guide.is_file():
             webbrowser.open(guide.as_uri())
         else:

@@ -8,9 +8,9 @@ from PyInstaller.utils.hooks import collect_data_files
 
 ROOT = Path(SPECPATH).parent
 
-datas = [(str(ROOT / "docs"), "docs")]
+datas = [(str(ROOT / "docs"), "docs"), (str(ROOT / "brfeditor" / "tables"), "brfeditor/tables")]
 binaries = []
-hiddenimports = ["docx"]
+hiddenimports = ["docx", "win32print"]
 try:
     datas += collect_data_files("accessible_output2")
     hiddenimports += ["accessible_output2.outputs." + n for n in (

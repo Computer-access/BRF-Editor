@@ -64,13 +64,18 @@ def parse_brf(text: str) -> BrfDocument:
         lines = rp.split("\n")
         if lines and lines[-1] == "":
             lines.pop()
-        pages.append([brl.ascii_to_unicode(l.rstrip()) .replace(" ", BLANK) for l in lines])
+        pages.append([to_cells(l.rstrip()) for l in lines])
     return BrfDocument(pages or [[]])
 
 
 def read_brf(path) -> BrfDocument:
+    """A BRF or BRL file, Unicode braille text (.txt) or a PEF file."""
+    if Path(path).suffix.lower() == ".pef":
+        return read_pef(path)
     data = Path(path).read_bytes()
-    if data.startswith(b"\xef\xbb\xbf"):
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = data.decode("utf-16")
+    elif data.startswith(b"\xef\xbb\xbf"):
         text = data[3:].decode("utf-8", "replace")
     else:
         try:
@@ -80,12 +85,105 @@ def read_brf(path) -> BrfDocument:
     return parse_brf(text)
 
 
+def read_pef(path) -> BrfDocument:
+    """Pages and rows of a PEF file (all volumes and sections, one after another)."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.parse(str(path)).getroot()
+    except ET.ParseError as e:
+        raise ValueError(f"This is not a valid PEF file: {e}") from None
+    pages = []
+    for el in root.iter():
+        if el.tag.rsplit("}", 1)[-1] == "page":
+            rows = [(r.text or "") for r in el if r.tag.rsplit("}", 1)[-1] == "row"]
+            pages.append([to_cells(r) for r in rows])
+    return BrfDocument(pages or [[]])
+
+
+def looks_like_braille(text: str) -> bool:
+    """True when most letters of the text are Unicode braille cells (a braille .txt file)."""
+    sample = [c for c in text[:4000] if not c.isspace()]
+    if not sample:
+        return False
+    return sum(1 for c in sample if brl.is_unicode_braille(c)) > len(sample) / 2
+
+
+def to_cells(line: str, translate=None) -> str:
+    """A line typed or read in a braille view -> Unicode braille.  Braille ASCII and Unicode
+    braille stay as they are and a tab is a blank cell.  Text of another script (Kannada typed on
+    a Kannada keyboard, for example) is translated into braille with translate(text) when it is
+    given, otherwise it becomes blank cells, so nothing that is not braille gets into a BRF file."""
+    out: list[str] = []
+    run: list[str] = []
+
+    def flush():
+        if not run:
+            return
+        text = "".join(run)
+        tail = len(text) - len(text.rstrip(" "))
+        text = text.rstrip(" ")
+        cells = ""
+        if translate is not None and text:
+            try:
+                cells = translate(text)
+            except Exception:                       # liblouis missing or the table failed
+                cells = ""
+        out.append(cells or BLANK * len(text))
+        out.append(BLANK * tail)
+        run.clear()
+
+    for i, ch in enumerate(line):
+        o = ord(ch)
+        if 0x2800 <= o <= 0x28FF:
+            flush()
+            out.append(chr(0x2800 + ((o - 0x2800) & 0x3F)) if o > 0x283F else ch)
+        elif ch == " " and run:
+            run.append(ch)                          # a space between words of the other script
+        elif ch == "\t":
+            flush()
+            out.append(BLANK)
+        elif 0x20 <= o < 0x7F:
+            flush()
+            out.append(brl.ascii_to_unicode(ch).replace(" ", BLANK))
+        elif o < 0x20:
+            flush()
+        else:
+            run.append(ch)
+    flush()
+    return "".join(out)
+
+
+def has_text_to_translate(line: str) -> bool:
+    """True when a typed line holds characters that are neither braille nor ASCII."""
+    return any(ord(c) >= 0x7F and not 0x2800 <= ord(c) <= 0x28FF for c in line)
+
+
+def check_layout(doc: BrfDocument, page: dict | None = None) -> list[str]:
+    """Problems that make an embosser or Duxbury page differ from the file: lines longer than a
+    braille line and pages with more lines than a braille page.  Each problem is one sentence."""
+    page = dict(PAGE_DEFAULTS, **(page or {}))
+    width, height = page["cells_per_line"], page["lines_per_page"]
+    problems = []
+    long_lines = [(pi + 1, li + 1, len(l.rstrip(BLANK + " ")))
+                  for pi, p in enumerate(doc.pages) for li, l in enumerate(p) if len(l.rstrip(BLANK + " ")) > width]
+    long_pages = [(pi + 1, len(p)) for pi, p in enumerate(doc.pages) if len(p) > height]
+    if long_lines:
+        pg, ln, n = long_lines[0]
+        more = f" and {len(long_lines) - 1} more" if len(long_lines) > 1 else ""
+        problems.append(f"Page {pg}, line {ln} has {n} cells; a line holds {width}{more}.")
+    if long_pages:
+        pg, n = long_pages[0]
+        more = f" and {len(long_pages) - 1} more pages" if len(long_pages) > 1 else ""
+        problems.append(f"Page {pg} has {n} lines; a page holds {height}{more}.")
+    return problems
+
+
 def to_brf_text(doc: BrfDocument, case: str = "lower", line_ending: str = "crlf",
                 form_feed_at_end: bool = True) -> str:
     nl = "\r\n" if line_ending == "crlf" else "\n"
     out = []
     for i, page in enumerate(doc.pages):
-        lines = [brl.unicode_to_ascii(l.replace(" ", BLANK), case).rstrip() for l in page]
+        lines = [brl.unicode_to_ascii(to_cells(l), case).rstrip() for l in page]
         out.append(nl.join(lines) + (nl if lines else ""))
         if i < len(doc.pages) - 1 or form_feed_at_end:
             out.append("\f")

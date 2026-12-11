@@ -11,6 +11,9 @@ serves Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada and
 """
 from __future__ import annotations
 
+import re
+import unicodedata
+
 BLOCKS = {
     "Devanagari": 0x0900, "Bengali": 0x0980, "Gurmukhi": 0x0A00, "Gujarati": 0x0A80,
     "Oriya": 0x0B00, "Tamil": 0x0B80, "Telugu": 0x0C00, "Kannada": 0x0C80, "Malayalam": 0x0D00,
@@ -26,6 +29,8 @@ CONSONANTS = set(range(0x15, 0x3A)) | set(range(0x58, 0x60)) | {0x72, 0x73, 0x74
 NUKTA = 0x3C
 SHORT_A = 0x04          # U+0904 DEVANAGARI LETTER SHORT A, which some tables give for dots 1
 DIGIT_ZERO = 0x66
+
+SIGN_TO_VOWEL = {v: k for k, v in VOWEL_TO_SIGN.items() if v is not None}
 
 A_CELL = 0x2801         # ⠁ dots 1
 
@@ -81,12 +86,22 @@ def fix(text: str, positions: list[int], cells: str) -> str:
                     if sign is None:
                         continue                      # the inherent a: nothing to write
                     ch = chr(b[0] + sign)
+        elif b and b[1] in SIGN_TO_VOWEL and not (out and _block(out[-1]) and _block(out[-1])[0] == b[0]):
+            # a vowel sign with no letter of its script before it (start of a word, as in ऋषि)
+            # is the independent vowel
+            ch = chr(b[0] + SIGN_TO_VOWEL[b[1]])
         out.append(ch)
         out_pos.append(pos)
     return "".join(_add_visargas(out, out_pos, positions, cells))
 
 
 VISARGA_CELL = 0x2820   # ⠠ dots 6
+
+
+def visarga_of(ch: str) -> str:
+    """The visarga of the script of ch."""
+    b = _block(ch)
+    return chr(b[0] + 0x03) if b else ""
 
 
 def _add_visargas(out: list[str], out_pos: list[int], positions: list[int], cells: str) -> list[str]:
@@ -114,6 +129,72 @@ def _add_visargas(out: list[str], out_pos: list[int], positions: list[int], cell
     return res
 
 
+TAMIL = 0x0B80
+
+
+def tamil_letters(text: str) -> str:
+    """ta.tbl reads dots 56 as the anusvara ஂ, which Tamil does not use; it is ன."""
+    return text.replace(chr(TAMIL + 0x02), chr(TAMIL + 0x29))
+
+
+def tamil_fix(text: str) -> str:
+    """Tamil braille shares cells with punctuation, and ta.tbl reads them one way only: dots 25
+    at the end of a word is the colon (a Tamil word does not end in ஞ without a pulli), and dots 2356 after a word is
+    the closing bracket."""
+    out = []
+    n = len(text)
+    for i, ch in enumerate(text):
+        nxt = text[i + 1] if i + 1 < n else " "
+        prev = out[-1] if out else " "
+        nxt_tamil = TAMIL <= ord(nxt) < TAMIL + 0x80
+        if ch == chr(TAMIL + 0x1E) and not nxt_tamil and not _is_consonant(prev):
+            ch = ":"
+        elif ch == "(" and not prev.isspace() and not (nxt.isalnum() or nxt_tamil):
+            ch = ")"
+        out.append(ch)
+    return "".join(out)
+
+
+NUKTA_CHAR_RE = re.compile("[" + "".join(chr(b + NUKTA) for b in BLOCKS.values()) + "]")
+
+
+def nukta_pairs(script: str) -> list[tuple[str, str]]:
+    """(letter with nukta as one character, the same as letter + nukta) of a script."""
+    base = BLOCKS.get(script)
+    if base is None:
+        return []
+    out = []
+    for o in range(base, base + 0x80):
+        d = unicodedata.decomposition(chr(o))
+        if d and not d.startswith("<"):
+            parts = [chr(int(x, 16)) for x in d.split()]
+            if len(parts) == 2 and ord(parts[1]) == base + NUKTA:
+                out.append((chr(o), "".join(parts)))
+    return out
+
+
+QUESTION_CELL = 0x2826   # ⠦ dots 236
+
+
+def question_marks(text: str, positions: list[int], cells: str, before: str = "") -> str:
+    """Dots 236 is both the question mark and the opening quote, and the tables read it as the
+    quote even at the end of a word, where it is the question mark.  Quotes come back straight."""
+    out = []
+    n = len(text)
+    for i, ch in enumerate(text):
+        if ch in "\"\u201c\u201d":
+            pos = positions[i] if i < len(positions) else -1
+            prev = text[i - 1] if i else (before or " ")
+            nxt = text[i + 1] if i + 1 < n else " "
+            if (0 <= pos < len(cells) and ord(cells[pos]) == QUESTION_CELL and not prev.isspace()
+                    and prev not in "(\"\u201c" and (nxt.isspace() or nxt in ")]}")):
+                ch = "?"
+            else:
+                ch = '"'
+        out.append(ch)
+    return "".join(out)
+
+
 def western_digits(text: str) -> str:
     """Indian digits (०-९, ೦-೯ ...) -> 0-9."""
     out = []
@@ -134,12 +215,13 @@ def native_digits(text: str, script: str) -> str:
 
 
 def dandas(text: str) -> str:
-    """"।" for a full stop (and "॥" for two) that follows a Devanagari character."""
+    """"।" for a full stop (and "॥" for two) that follows an Indian letter (the danda is used
+    by Devanagari, Odia and others; it is the same cell as the full stop)."""
     out = []
     i = 0
     while i < len(text):
         ch = text[i]
-        if ch == "." and out and 0x0900 <= ord(out[-1]) < 0x0980:
+        if ch == "." and out and _block(out[-1]):
             if i + 1 < len(text) and text[i + 1] == ".":
                 out.append("\u0965")
                 i += 2

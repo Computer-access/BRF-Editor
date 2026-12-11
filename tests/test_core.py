@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("BRFEDITOR_HOME", tempfile.mkdtemp(prefix="brfeditor-test-"))
 
-from brfeditor import batch, brf, brl, documents, indic, lou, sixkey  # noqa: E402
+from brfeditor import batch, brf, brl, documents, emboss, indic, lou, sixkey  # noqa: E402
 from brfeditor.config import PAGE_DEFAULTS, Settings  # noqa: E402
 from brfeditor.translator import LANGUAGES, Translator  # noqa: E402
 
@@ -55,6 +55,15 @@ class BrailleAsciiTests(unittest.TestCase):
 
 
 class IndicFixTests(unittest.TestCase):
+    def test_vowel_sign_at_start_of_word_is_the_vowel(self):
+        # liblouis reads ऋ at the start of a word as the sign ृ
+        self.assertEqual(indic.fix("\u0943\u0937\u093f", [0, 2, 3], "\u2810\u2817\u282f\u280a"),
+                         "\u090b\u0937\u093f")
+
+    def test_tamil_colon_and_bracket(self):
+        self.assertEqual(indic.tamil_fix("\u0b86\u0bae\u0bcd\u0b9e (\u0b86\u0bae\u0bcd("),
+                         "\u0b86\u0bae\u0bcd: (\u0b86\u0bae\u0bcd)")
+
     def test_vowel_after_consonant_is_matra(self):
         # हइ from cells ह, इ  -> हि
         self.assertEqual(indic.fix("हइ", [0, 1], "⠓⠊"), "हि")
@@ -94,6 +103,22 @@ class TranslationTests(unittest.TestCase):
         ("mr", "मराठी भाषा"),
         ("gu", "ગુજરાતી ભાષા"),
         ("bn", "বাংলা ভাষা"),
+        ("kn", "ಬೆಂಗಳೂರು ಕರ್ನಾಟಕದ ರಾಜಧಾನಿ."),
+        ("kn", "ದುಃಖ, ಸುಖ, ಮುಖ; ಲಾಖ!"),
+        ("kn", "ಹಳೆ ಮೈಸೂರು: 2026 ರಲ್ಲಿ ಕೃಷ್ಣ ಬಂದನು?"),
+        ("kn", "\"ಕನ್ನಡ\" (ಭಾಷೆ) - ಒಳ್ಳೆಯದು ಸಂಖ್ಯೆ 10.5"),
+        ("kn", "ಋಷಿ ಉಡುಪಿ ಎಂದು ಏಳು ಓದು ಊರು ಐದು ಔಷಧ"),
+        ("hi", "ऋषि आए, गए; दुःख, सुख"),
+        ("hi", "\"हिन्दी\" (भाषा) - अच्छी संख्या 10.5"),
+        ("mr", "मराठी ही महाराष्ट्राची भाषा आहे."),
+        ("te", "తెలుగు ముఖ, ఆళూ. ఋషి వచ్చాడు!"),
+        ("ta", "திருக்குறள் உலகப் பொதுமறை என்று போற்றப்படுகிறது."),
+        ("ta", "தமிழ் நாடு, சென்னை? 123 (ஆம்) \"சரி\""),
+        ("ta", "ஃ எஃகு ஔவை ஐந்து; ஆம்: இல்லை"),
+        ("ml", "ഋഷി വന്നു, പോയി; ശ്രീ ജ്ഞാനം (ഭാഷ) 2026?"),
+        ("bn", "ঋষি এলেন, গেলেন; শ্রী জ্ঞান (ভাষা) 2026?"),
+        ("gu", "ઋષિ આવ્યા, ગયા; શ્રી જ્ઞાન (ભાષા) 2026?"),
+        ("or", "ଋଷି ଆସିଲେ, ଗଲେ; ଶ୍ରୀ (ଭାଷା) 2026?"),
         ("en-ueb2", "The children were knowledgeable."),
         ("en-ueb1", "Braille, 2026."),
     ]
@@ -123,6 +148,23 @@ class TranslationTests(unittest.TestCase):
     def test_native_digits(self):
         tr = Translator("kn", digits="native")
         self.assertEqual(tr.to_text(tr.to_cells("12")), "೧೨")
+
+    def test_no_character_codes_in_braille(self):
+        # a character the table has no rule for used to be written as its code ('\x20b9')
+        for lang in LANGUAGES:
+            with self.subTest(lang=lang.key):
+                tr = Translator(lang.key)
+                ascii_ = brl.unicode_to_ascii(tr.to_cells("a \u20b9 50 \U0001F600 b"))
+                self.assertNotIn("\\x", ascii_)
+                self.assertNotIn("\\y", ascii_)
+        tr = Translator("kn")
+        tr.to_cells("ಬೆಲೆ \U0001F600")
+        self.assertIn("\U0001F600", tr.left_out_message())
+
+    def test_letters_with_nukta_typed_in_two_parts(self):
+        tr = Translator("bn")
+        two = "\u09a1\u09bc"          # ড + nukta
+        self.assertEqual(tr.to_cells(two), tr.to_cells("\u09dc"))
 
     def test_long_text(self):
         tr = Translator("kn")
@@ -237,6 +279,66 @@ class LayoutTests(unittest.TestCase):
                 self.assertTrue(p.stat().st_size > 100)
             self.assertEqual(brf.read_brf(Path(tmp) / "x.brf").pages[0][0], d.pages[0][0].rstrip(BLANK))
             self.assertEqual(brf.read_brf(Path(tmp) / "x.txt").pages[0][0], d.pages[0][0].rstrip(BLANK))
+
+
+class BrfFileTests(unittest.TestCase):
+    """Typed braille, layout checks, PEF reading and what goes to an embosser."""
+
+    def test_typed_line_becomes_cells(self):
+        self.assertEqual(brf.to_cells("ab c"), "⠁⠃⠀⠉")
+        self.assertEqual(brf.to_cells("⠁\t⠃"), "⠁⠀⠃")                   # a tab is a blank cell
+        self.assertEqual(brf.to_cells("a\x1ab"), "⠁⠃")                   # control characters are dropped
+        self.assertEqual(brf.to_cells("⣿"), "⠿")                          # dots 7 and 8 dropped
+        # text of another script: translated when a translator is given, otherwise blank cells
+        self.assertEqual(brf.to_cells("a ಕಮಲ b"), "⠁⠀⠀⠀⠀⠀⠃")
+        self.assertEqual(brf.to_cells("a ಕಮಲ ಹೂ b", lambda t: "⠿" * len(t.split())), "⠁⠀⠿⠿⠀⠃")
+        self.assertTrue(brf.has_text_to_translate("ಕ"))
+        self.assertFalse(brf.has_text_to_translate(",hello ⠁"))
+
+    def test_brf_never_holds_other_characters(self):
+        d = brf.BrfDocument([["⠁ಕ⠃", "x\ty"]])
+        text = brf.to_brf_text(d)
+        self.assertTrue(all(32 <= ord(c) < 127 or c in "\r\n\f" for c in text))
+        self.assertNotIn("?", text)
+
+    def test_check_layout(self):
+        ok = brf.BrfDocument([["⠁" * 40] * 25])
+        self.assertEqual(brf.check_layout(ok), [])
+        bad = brf.BrfDocument([["⠁" * 41] + ["⠁"] * 25, ["⠁"]])
+        problems = brf.check_layout(bad)
+        self.assertEqual(len(problems), 2)
+        self.assertIn("41 cells", problems[0])
+        self.assertIn("26 lines", problems[1])
+        self.assertEqual(brf.check_layout(bad, dict(PAGE_DEFAULTS, cells_per_line=42, lines_per_page=26)), [])
+
+    def test_pef_round_trip(self):
+        d = brf.BrfDocument([["⠁⠃⠉", "", "⠙⠑"], ["⠋⠛"]])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "x.pef"
+            brf.write(d, p, "pef")
+            self.assertEqual(brf.read_brf(p).pages, d.pages)
+            bad = Path(tmp) / "bad.pef"
+            bad.write_text("<pef>", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                brf.read_brf(bad)
+
+    def test_braille_text_is_recognised(self):
+        self.assertTrue(brf.looks_like_braille("⠠⠓⠑⠇⠇⠕ ⠺⠕⠗⠇⠙\n"))
+        self.assertFalse(brf.looks_like_braille("Hello world ⠁"))
+        self.assertFalse(brf.looks_like_braille(""))
+
+    def test_utf16_brf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "u.brf"
+            p.write_bytes("ab\r\ncd\f".encode("utf-16"))
+            self.assertEqual(brf.read_brf(p).pages, [["⠁⠃", "⠉⠙"]])
+
+    def test_emboss_pages_and_bytes(self):
+        d = brf.BrfDocument([["⠁"], ["⠃"], ["⠉"]])
+        part = emboss.page_range(d, 2, 9)
+        self.assertEqual(part.pages, [["⠃"], ["⠉"]])
+        data = emboss.braille_bytes(part, {"letter_case": "lower"}, copies=2)
+        self.assertEqual(data, b"b\r\n\fc\r\n\f" * 2)
 
 
 @needs_louis

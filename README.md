@@ -15,13 +15,20 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
 - BRF ತೆರೆಯಿರಿ (Ctrl+O). Ctrl+3 ಒತ್ತಿದರೆ ಬ್ರೈಲ್ ಸಾಲುಗಳು ಕನ್ನಡ ಪದಗಳಾಗಿ ಓದುತ್ತವೆ. Ctrl+1 ಬ್ರೈಲ್ ASCII, Ctrl+2 ಚುಕ್ಕೆಗಳು.
 - ಆರು ಕೀಲಿ ಬ್ರೈಲ್ ಟೈಪಿಂಗ್: Ctrl+Shift+K. F D S J K L = ಚುಕ್ಕೆ 1 2 3 4 5 6.
 - ಹಲವು ದಾಖಲೆಗಳನ್ನು ಒಮ್ಮೆಗೇ BRF ಮಾಡಲು: Explorer ನಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಿ, Shift+F10, "Convert to BRF with BRF Editor".
-- ಎಲ್ಲ ಕೀಲಿ ಆಜ್ಞೆಗಳು: F1 (ಬಳಕೆದಾರ ಮಾರ್ಗದರ್ಶಿ).
+- ಬ್ರೈಲ್ ನೋಟದಲ್ಲಿ ಕನ್ನಡ ಕೀಬೋರ್ಡ್‌ನಿಂದ ಟೈಪ್ ಮಾಡಿದರೆ, ಸಾಲು ಬಿಟ್ಟಾಗ ಅದು ಬ್ರೈಲ್ ಆಗುತ್ತದೆ. ಎಂಬಾಸ್: Ctrl+P.
+- ಪೂರ್ಣ ಕನ್ನಡ ಕೈಪಿಡಿ: Help ಮೆನು, Shift+F1 ([docs/user-guide-kn.html](docs/user-guide-kn.html)). ಇಂಗ್ಲಿಷ್ ಕೈಪಿಡಿ: F1 ([docs/user-guide.html](docs/user-guide.html)).
 
 ## Features
 
 - **Read BRF and BRL files** in three views: Braille ASCII (Ctrl+1), braille dots (Ctrl+2) and the
   language text (Ctrl+3), where each braille line is back-translated so the screen reader reads words.
   Page, line and cell are always one key away (F2), and Alt+Page Down / Alt+Page Up move by braille page.
+- **Type braille** as Braille ASCII, with six keys, or as text of the language (Kannada typed in a braille
+  view becomes braille when you leave the line); insert a paragraph as braille (Ctrl+Shift+I); a warning
+  when a line is longer than the page, and a layout check before saving.
+- **Open PEF and Unicode braille text** as BRF files.
+- **Emboss** straight to a braille embosser installed in Windows (Ctrl+P).
+- **Check the braille**: pages, lines, cells and layout problems (Ctrl+Shift+F).
 - **Edit BRF files** with page setup: cells per line, lines per page, page numbers, indents, headings,
   upper or lower case. The output follows BANA layout (40 x 25, page number at the bottom right, CR LF,
   form feed after each page), which Duxbury and embossers read.
@@ -31,10 +38,14 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
   export to BRF, BRL, PEF or Unicode braille. Word headings and lists become braille headings and items.
 - **Languages**: Kannada, Sanskrit, Hindi, Marathi, Nepali, Telugu, Tamil, Malayalam, Bengali, Gujarati,
   Punjabi, Odia, English UEB grades 1 and 2, English US grades 1 and 2, and any other liblouis table.
-  Indic back-translation is corrected for vowel signs, the inherent vowel, visarga and danda.
+  Indic back-translation is corrected for vowel signs, the inherent vowel, a vowel at the start of a word,
+  letters swallowed by symbol rules, visarga, decimals, danda and nukta. Tamil gets the punctuation,
+  digits and Latin letters its liblouis table lacks. Characters no table knows are left out with a warning.
 - **Batch conversion** of many documents or a whole folder from the Explorer context menu or Send To,
   with the language, format, page settings and output folder chosen once in Settings.
-- **Menus**: File, Edit, View, Braille, Tools and Help, all with keyboard shortcuts (F1 lists them).
+- **Menus**: File, Edit, View, Braille, Tools and Help, all with keyboard shortcuts.
+- **User guide** in English ([docs/user-guide.html](docs/user-guide.html), F1) and Kannada
+  ([docs/user-guide-kn.html](docs/user-guide-kn.html), Shift+F1).
 
 ## Building
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 APP_NAME = "BRF Editor"
 APP_ID = "BrfEditor"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_PUBLISHER = "Computer-access"
 
 log = logging.getLogger(__name__)
@@ -64,6 +64,9 @@ DEFAULTS = {
     "view": "translated",            # braille view of a BRF file: ascii, dots, translated
     "speak_line_translation": True,  # speak the language text of a braille line when the caret moves to it
     "speak_typed_cells": True,
+    "speak_cell_on_move": False,     # speak the dots of the cell when the caret moves left or right in a braille view
+    "translate_typed_text": True,    # text of the language typed in a braille view becomes braille when the line is left
+    "emboss": {"printer": "", "copies": 1},
     "sixkey": {
         "enabled_at_start": False,
         "keys": {"1": "F", "2": "D", "3": "S", "4": "J", "5": "K", "6": "L"},
