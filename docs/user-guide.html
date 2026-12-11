@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BRF Editor user guide</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:50em;margin:1em auto;line-height:1.5;padding:0 1em}</style>
+</head>
+<body>
+<h1>BRF Editor user guide</h1>
+<p>BRF Editor reads, edits and makes braille files (BRF) with the keyboard and a screen reader such as NVDA.
+It translates with liblouis, the braille translator that NVDA uses, so braille is read aloud as letters and
+words of your language: Kannada, Sanskrit, Hindi, Marathi, Nepali, Telugu, Tamil, Malayalam, Bengali, Gujarati,
+Punjabi, Odia and English (UEB and US).</p>
+
+<h2 lang="kn">ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತವಾಗಿ</h2>
+<ul lang="kn">
+<li>BRF ಕಡತ ತೆರೆಯಲು Ctrl+O. Ctrl+3 ಒತ್ತಿದರೆ ಪ್ರತಿ ಸಾಲು ಕನ್ನಡ ಅಕ್ಷರಗಳಲ್ಲಿ ಓದುತ್ತದೆ; Ctrl+1 ಬ್ರೈಲ್ ASCII, Ctrl+2 ಬ್ರೈಲ್ ಚುಕ್ಕೆಗಳು.</li>
+<li>ಭಾಷೆ ಬದಲಿಸಲು Ctrl+Shift+L. ಆರು ಕೀಲಿ ಬ್ರೈಲ್ ಟೈಪಿಂಗ್ ಆನ್/ಆಫ್ ಮಾಡಲು Ctrl+Shift+K (F D S J K L = ಚುಕ್ಕೆ 1 ರಿಂದ 6).</li>
+<li>ಹೊಸ ಯೂನಿಕೋಡ್ ದಾಖಲೆ Ctrl+Shift+N: ಅಲ್ಲಿ ಆರು ಕೀಲಿಯಲ್ಲಿ ಟೈಪ್ ಮಾಡಿದ ಬ್ರೈಲ್ ಪದ ಸ್ಪೇಸ್ ಒತ್ತಿದಾಗ ಕನ್ನಡ ಯೂನಿಕೋಡ್ ಆಗುತ್ತದೆ.</li>
+<li>ದಾಖಲೆಯನ್ನು BRF ಆಗಿ ಉಳಿಸಲು Ctrl+E. ಪುಟದ ಅಳತೆ: ಫೈಲ್ ಮೆನುವಿನ Page setup.</li>
+<li>ಅನೇಕ ದಾಖಲೆಗಳನ್ನು ಒಮ್ಮೆಗೇ BRF ಮಾಡಲು: Explorer ನಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಿ, ಬಲ ಕ್ಲಿಕ್ ಮೆನುವಿನಲ್ಲಿ (Shift+F10) "Convert to BRF with BRF Editor". ಭಾಷೆ ಮತ್ತು ಪುಟ ಸೆಟ್ಟಿಂಗ್: Tools, Settings, Batch conversion.</li>
+</ul>
+
+<h2>Opening and making files</h2>
+<p><strong>BRF files</strong> (.brf, .brl) open as braille. The status bar and F2 tell you the page, line and cell.
+Three views show the same file: Braille ASCII (Ctrl+1) as it is stored, braille dots (Ctrl+2), and the language
+text (Ctrl+3), where every braille line is back-translated so the screen reader reads words, not dots.
+In the language view the file is read only; switch to Ctrl+1 or Ctrl+2 to edit braille.
+Moving to a line speaks its translation when "Speak the language text of a braille line when the cursor moves to it" is on in Settings.</p>
+<p><strong>Documents</strong> (.txt, .md, .rtf, .docx, .odt, .html, .epub) open as Unicode text. Headings
+from Word and Markdown are kept and become braille headings. Save keeps .txt, .md, .rtf or .docx;
+Export as BRF (Ctrl+E) writes braille with the page settings; Export other (Ctrl+Shift+E) writes BRL,
+PEF or Unicode braille.</p>
+<p>The File menu has New BRF file, New Unicode document, Open, Save, Save as, Export as BRF,
+Close file or Close document, Close all and Exit.</p>
+
+<h2>Page settings</h2>
+<p>File, Page setup: cells per line (default 40), lines per page (default 25), page numbers at the bottom or top
+or none, paragraph indent, runover indent, blank lines between paragraphs, how headings are placed, and
+lowercase or uppercase letters in the BRF file. The defaults follow BANA rules, the layout that Duxbury
+and embossers expect: page number at the right of the last line with at least three blank cells before it,
+CR LF line ends and a form feed after every page. Settings, Page keeps the defaults for new files.</p>
+
+<h2>Six-key braille input</h2>
+<p>Ctrl+Shift+K turns six-key input on and off. Press the keys of one cell together and release them:
+F D S are dots 1 2 3 and J K L are dots 4 5 6. Space is a space, A is backspace, semicolon is a new line.
+In a BRF file the cell is written at the cursor. In a Unicode document the cells of a word are collected
+and back-translated into your language when you press space or new line. Settings, Six-key lets you
+choose other keys.</p>
+
+<h2>Batch conversion</h2>
+<p>Tools, Batch convert (Ctrl+B) converts many documents at once. In Explorer, select documents or a folder,
+open the context menu (Shift+F10 or the Applications key) and choose "Convert to BRF with BRF Editor".
+The installer adds this command; Tools, "Add &quot;Convert to BRF&quot; to the Explorer context menu" adds it for a copy run from source.
+The language, format and output folder come from Settings, Batch conversion, and the page settings from Settings, Page. Existing files
+are not overwritten unless you allow it there.</p>
+
+<h2>Keyboard commands</h2>
+<h3>File</h3>
+<ul>
+<li>Ctrl+N  New BRF file</li>
+<li>Ctrl+Shift+N  New Unicode document</li>
+<li>Ctrl+O  Open a BRF file or a document (txt, rtf, docx, md, odt, html, epub)</li>
+<li>Ctrl+S  Save</li>
+<li>Ctrl+Shift+S  Save as</li>
+<li>Ctrl+E  Export as BRF (from a document) or save a copy as BRF</li>
+<li>Ctrl+Shift+E  Export as another braille format (BRL, PEF, Unicode braille)</li>
+<li>Ctrl+W  Close the BRF file or document</li>
+<li>Ctrl+Tab, Ctrl+Shift+Tab  Next or previous open file</li>
+</ul>
+<h3>Edit</h3>
+<ul>
+<li>Ctrl+F  Find;  F3 Find next;  Shift+F3 Find previous;  Ctrl+H Replace</li>
+<li>Ctrl+G  Go to page;  Ctrl+L Go to line</li>
+<li>Ctrl+Enter  Insert a page break (BRF file)</li>
+</ul>
+<h3>View (BRF file)</h3>
+<ul>
+<li>Ctrl+1  Braille ASCII, as in the BRF file</li>
+<li>Ctrl+2  Braille dots (Unicode braille)</li>
+<li>Ctrl+3  Language text (back-translated, line for line)</li>
+<li>Alt+Page Down, Alt+Page Up  Next or previous braille page</li>
+<li>F2  Where am I: page, line and cell</li>
+</ul>
+<h3>Braille</h3>
+<ul>
+<li>Ctrl+Shift+L  Choose the language (braille table)</li>
+<li>Ctrl+Shift+K  Six-key input on or off</li>
+<li>F5  Speak the current line in the language</li>
+<li>F6  Speak the current word in the language</li>
+<li>F7  Speak the dots of the cell at the cursor</li>
+<li>Ctrl+Shift+B  Show a document in braille (a new BRF file)</li>
+<li>Ctrl+Shift+T  Back-translate a BRF file into a new Unicode document</li>
+</ul>
+<h3>Six-key input (default keys)</h3>
+<ul>
+<li>F D S = dots 1 2 3, J K L = dots 4 5 6: press the keys of a cell together and release them.</li>
+<li>Space = space, A = backspace, ; (semicolon) = new line.</li>
+<li>In a Unicode document the cells of a word are back-translated into the language when you</li>
+<li>press space or new line.</li>
+</ul>
+<h3>Tools</h3>
+<ul>
+<li>Ctrl+B  Batch convert documents to braille</li>
+<li>Ctrl+Shift+O  Settings</li>
+<li>F1  User guide</li>
+</ul>
+
+<h2>Files and folders</h2>
+<p>Settings and the log file brfeditor.log are in %APPDATA%\BRF Editor. liblouis comes with the program
+(data\liblouis); a table you add there appears in the language list. Without it the program uses
+NVDA's liblouis when that is 64-bit.</p>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# only for making the program and the setup (installer.cmd)
+pyinstaller>=6.10

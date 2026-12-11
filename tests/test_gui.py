@@ -1,0 +1,152 @@
+"""The window, driven from code: open a BRF file, switch views, move by pages, type with
+six-key input, export and back-translate. Skipped without wxPython or a display."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("BRFEDITOR_HOME", tempfile.mkdtemp(prefix="brfeditor-gui-"))
+
+try:
+    import wx
+except ImportError:
+    wx = None
+
+from brfeditor import brf, documents, lou, speech  # noqa: E402
+
+CAN_RUN = wx is not None and (sys.platform == "win32" or os.environ.get("DISPLAY")) and lou.available()
+
+
+@unittest.skipUnless(CAN_RUN, "needs wxPython, a display and liblouis")
+class WindowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from brfeditor.config import Settings
+        from brfeditor.gui.main import MainFrame
+        from brfeditor.translator import Translator
+        cls.tmp = Path(tempfile.mkdtemp())
+        text = "# ಕನ್ನಡ\n" + "\n".join(["ಕನ್ನಡ ಭಾಷೆ ಸುಂದರವಾಗಿದೆ. ಇದು ದ್ರಾವಿಡ ಭಾಷೆಗಳಲ್ಲಿ ಒಂದು. " * 3] * 30)
+        cls.doc = brf.layout(documents.text_to_blocks(text), Translator("kn").to_cells, {})
+        cls.brf_path = cls.tmp / "kannada.brf"
+        brf.write(cls.doc, cls.brf_path)
+        cls.app = wx.App(False)
+        settings = Settings(cls.tmp / "settings.json")
+        settings["language"] = "kn"
+        settings["view"] = "translated"
+        cls.frame = MainFrame(settings, [cls.brf_path])
+        cls.frame.Show()
+
+    @classmethod
+    def tearDownClass(cls):
+        for t in cls.frame.tabs():
+            t.modified = False
+        cls.frame.Close(force=True)
+        wx.CallAfter(cls.app.ExitMainLoop)
+        cls.app.MainLoop()
+
+    def brf_tab(self):
+        for i, t in enumerate(self.frame.tabs()):
+            if t.kind == "brf" and t.path == self.brf_path:
+                self.frame.book.SetSelection(i)
+                return t
+        self.fail("BRF tab missing")
+
+    def test_views_and_pages(self):
+        t = self.brf_tab()
+        self.frame.set_view("translated")
+        self.assertEqual(t.view, "translated")
+        self.assertIn("ಕನ್ನಡ ಭಾಷೆ", t.text.GetValue())
+        self.frame.set_view("ascii")
+        self.assertIn("k@nn$", t.text.GetValue())
+        self.assertTrue(t.goto_page(3))
+        self.assertEqual(t.position()[:2], (3, 1))
+        self.frame.move_page(1)
+        self.assertEqual(t.position()[0], 4)
+        t.speak_line()
+        self.assertIn("ಭಾಷೆ", speech.spoken[-1] + speech.spoken[-2])
+        self.frame.set_view("dots")
+        self.assertEqual(t.position()[0], 4)
+        self.assertTrue(all(0x2800 <= ord(c) <= 0x28FF for c in t.line_text(t.caret_line())))
+        self.frame.set_view("translated")
+        self.assertFalse(t.text.IsEditable())
+        self.assertEqual(t.position()[2], len(self.doc.pages))
+
+    def test_save_keeps_the_file(self):
+        t = self.brf_tab()
+        self.frame.set_view("ascii")
+        out = self.tmp / "copy.brf"
+        t.save(out)
+        self.assertEqual(out.read_bytes(), self.brf_path.read_bytes())
+        t.path = self.brf_path
+
+    def test_sixkey_in_brf(self):
+        from brfeditor.gui.tabs import BrfTab
+        tab = self.frame.new_tab(BrfTab)
+        self.frame.set_view("ascii")
+        tab.sixkey = True
+        for keys in ("FD", "F"):                # b, a
+            for k in keys:
+                tab.engine.key_down(k)
+            res = None
+            for k in keys:
+                res = tab.engine.key_up(k) or res
+            tab.sixkey_event(*res)
+        self.assertEqual(tab.text.GetValue(), "ba")
+        tab.modified = False
+        self.frame.close_tab(tab)
+
+    def test_sixkey_in_document_gives_kannada(self):
+        from brfeditor.gui.tabs import UnicodeTab
+        from brfeditor.translator import Translator
+        tab = self.frame.new_tab(UnicodeTab)
+        tab.set_language("kn")
+        tab.sixkey = True
+        for c in Translator("kn").to_cells("ಕನ್ನಡ"):
+            tab.sixkey_event("cell", ord(c) - 0x2800)
+        tab.sixkey_event("space", 0)
+        self.assertEqual(tab.text.GetValue(), "ಕನ್ನಡ ")
+        tab.sixkey_event("backspace", 0)
+        self.assertEqual(tab.text.GetValue(), "ಕನ್ನಡ")
+        doc = tab.to_braille()
+        self.assertEqual(len(doc.pages), 1)
+        self.frame.on_braille_preview(None)
+        self.assertEqual(self.frame.tab.kind, "brf")
+        self.frame.on_back_translate(None)
+        self.assertEqual(self.frame.tab.text.GetValue().strip(), "ಕನ್ನಡ")
+        for t in list(self.frame.tabs())[1:]:
+            t.modified = False
+            self.frame.close_tab(t)
+
+    def test_open_documents(self):
+        p = self.tmp / "doc.docx"
+        documents.save_document(p, "# ಶೀರ್ಷಿಕೆ\nಪಠ್ಯ")
+        self.assertTrue(self.frame.open_path(p))
+        tab = self.frame.tab
+        self.assertEqual(tab.kind, "doc")
+        self.assertEqual(tab.text.GetValue(), "# ಶೀರ್ಷಿಕೆ\nಪಠ್ಯ")
+        tab.modified = False
+        self.frame.close_tab(tab)
+
+    def test_dialogs_build(self):
+        from brfeditor.gui import dialogs
+        for make in (lambda: dialogs.SettingsDialog(self.frame, self.frame.settings, False),
+                     lambda: dialogs.PageSetupDialog(self.frame, {}),
+                     lambda: dialogs.LanguageDialog(self.frame, "kn"),
+                     lambda: dialogs.BatchDialog(self.frame, self.frame.settings),
+                     lambda: dialogs.FindDialog(self.frame, "x", True)):
+            d = make()
+            if isinstance(d, dialogs.SettingsDialog):
+                d.apply()
+                self.assertEqual(d.validate_keys(), "")
+            if isinstance(d, dialogs.PageSetupDialog):
+                self.assertEqual(d.panel.get()["cells_per_line"], 40)
+            d.Destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

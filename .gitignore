@@ -1,0 +1,8 @@
+.venv/
+build/
+dist/
+data/liblouis/
+__pycache__/
+*.pyc
+*.log
+*.tmp
