@@ -1,5 +1,13 @@
 # Changes
 
+## 2.5.0
+
+- The setup is made with NSIS (installer\BrfEditor.nsi) instead of Inno Setup. It installs for you only or
+  for everyone, has plain check boxes for its options, removes an earlier Inno Setup install first, and can
+  be run silently (/S /CurrentUser or /AllUsers). installer.cmd needs NSIS 3 (winget install NSIS.NSIS).
+- Settings (preferences), General: "Speak letters in the language when moving with the arrow keys" is one
+  option for both the Braille ASCII and the Braille dots views; six-key typing has its own option.
+
 ## 1.2.0
 
 - The letter of the language is spoken for the cell at the cursor when you move left or right in braille, and

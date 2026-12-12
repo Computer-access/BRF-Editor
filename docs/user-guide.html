@@ -40,14 +40,21 @@ Every keyboard command is listed under Help, Keyboard commands, and in section 1
 </ol>
 
 <h2 id="start">1. Installing and starting</h2>
-<p>Run the setup, BrfEditor-1.1.0-setup.exe. It installs for your user only and needs no administrator
-rights. On the page of additional tasks you can choose:</p>
+<p>Run the setup, BrfEditor-&lt;version&gt;-setup.exe. Every page is a plain Windows dialog, so the screen
+reader reads it; Tab moves between the controls and Enter goes on. The pages are: welcome, the licence, who to
+install for (only for you, with no administrator rights, or for everyone on the computer), the folder, the
+options, and the end, where you can start BRF Editor or open this guide. The options are check boxes:</p>
 <ul>
 <li>"Convert to BRF with BRF Editor" in the Explorer menu of documents and folders (on by default).</li>
 <li>BRF Editor in the Explorer "Send to" menu.</li>
 <li>Opening .brf and .brl files with BRF Editor when you press Enter on them.</li>
 <li>A desktop shortcut.</li>
 </ul>
+<p>An earlier BRF Editor (an older setup) is removed first, so Windows lists the program once. To remove BRF
+Editor, use "Uninstall BRF Editor" in the Start menu, or Windows Settings, Apps. Your settings and BRF files are
+kept. For a silent install: <code>BrfEditor-&lt;version&gt;-setup.exe /S /CurrentUser</code> (or
+<code>/AllUsers</code>), with <code>/D=folder</code> last; <code>/DESKTOP</code>, <code>/OPENBRF</code>,
+<code>/NOCONTEXTMENU</code> and <code>/NOSENDTO</code> set the options.</p>
 <p>Start BRF Editor from the Start menu, where this guide is too, in English and in Kannada. The program
 starts with a new, empty BRF file in the Braille ASCII view, ready for typing. A file opened from Explorer, or
 given on the command line, opens instead.</p>
@@ -85,7 +92,8 @@ to the Braille ASCII view on the same line and tells you; <kbd>Ctrl+3</kbd> take
 the dots of the cell at the cursor, and <kbd>F8</kbd> the letter of the language that the cell stands for. When you
 move left or right in braille, and when you type a cell with six-key input, BRF Editor says that letter of the
 language: ಕ for ⠅, the vowel ಆ for the vowel sign ⠜, "halant" for dot 4, "number sign" for the number sign. In
-Settings you can turn this off, have a line's language text spoken whenever you move to it, and have a cell's
+Settings (General) one option turns this off for the arrow keys, in both the Braille ASCII and the Braille dots
+views, and another for six-key typing. There you can also have a line's language text spoken whenever you move to it, and have a cell's
 dots spoken whenever you move left or right.</p>
 <p>File, "Save the language text as a document" saves the back-translated text as .txt or .docx.
 Braille, "Back-translate into a Unicode document" (<kbd>Ctrl+Shift+T</kbd>) opens it as a new document tab.</p>
@@ -206,14 +214,17 @@ decimal numbers (10.5), a question mark after a number, the danda, and letters w
 The liblouis table for Tamil has no punctuation, digits or English letters; BRF Editor adds them.</p>
 
 <h2 id="settings">13. Settings</h2>
-<p>Tools, Settings (<kbd>Ctrl+Shift+O</kbd>) has four tabs.</p>
+<p>Tools, Settings (preferences) (<kbd>Ctrl+Shift+O</kbd>) has four tabs. The settings are for the whole
+program, every file and every view.</p>
 <h3>General</h3>
 <ul>
 <li>Language and braille table for new files.</li>
 <li>Numbers in back-translated text: Western digits or the digits of the language.</li>
 <li>View of a BRF file when it opens: language text, Braille ASCII or braille dots.</li>
 <li>Speak the language text of a braille line when the cursor moves to it.</li>
-<li>Speak the letter of the language for the cell at the cursor and each cell typed (on at first).</li>
+<li>Speak letters in the language when moving with the arrow keys, in the Braille ASCII and Braille dots views
+(on at first). Turn it off to hear only what the screen reader says.</li>
+<li>Speak the letter in the language for each cell typed with six-key input (on at first).</li>
 <li>Speak the dots of the cell when the cursor moves left or right in braille.</li>
 <li>Speak the dots of each cell typed with six-key input.</li>
 <li>Text of the language typed in a braille view becomes braille when you leave the line.</li>
@@ -277,7 +288,7 @@ The liblouis table for Tamil has no punctuation, digits or English letters; BRF 
 <h3>Tools and Help</h3>
 <ul>
 <li><kbd>Ctrl+B</kbd> Batch convert</li>
-<li><kbd>Ctrl+Shift+O</kbd> Settings</li>
+<li><kbd>Ctrl+Shift+O</kbd> Settings (preferences)</li>
 <li><kbd>F1</kbd> This guide; <kbd>Shift+F1</kbd> the guide in Kannada</li>
 </ul>
 
@@ -308,7 +319,8 @@ missing, use Tools, Add "Convert to BRF" to the Explorer context menu.</li>
 <li><strong>build.cmd</strong> makes the Python environment, installs what is needed and downloads liblouis.</li>
 <li><strong>run.cmd</strong> runs BRF Editor from the source, without installing it.</li>
 <li><strong>test.cmd</strong> runs all the tests.</li>
-<li><strong>installer.cmd</strong> makes BrfEditor.exe and the setup (it needs Inno Setup 6).</li>
+<li><strong>installer.cmd</strong> makes BrfEditor.exe and the setup (it needs NSIS 3: <code>winget install NSIS.NSIS</code>; the
+script is installer\BrfEditor.nsi).</li>
 <li><strong>clean.cmd</strong> removes what the others made.</li>
 </ul>
 <p>GitHub builds and tests every pull request on Windows, and the setup can be downloaded from that run.</p>

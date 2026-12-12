@@ -595,7 +595,7 @@ class BrfTab(DocTab):
                 mask, self.page.get("letter_case", "lower"))
             self.insert(ch)
             said = []
-            if self.settings.get("speak_letter_on_move", True) and lou.available():
+            if self.settings.get("speak_typed_letter", True) and lou.available():
                 said.append(self.letter_at_caret(self.caret_col() - 1))
             if self.settings["speak_typed_cells"]:
                 said.append(brl.describe_cell(chr(0x2800 + mask)))

@@ -112,6 +112,17 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(speech.spoken[-1], "ಣ")
         tab.text.SetInsertionPoint(4)
         self.assertEqual(tab.letter_at_caret(), "space")
+        # one setting for the arrow keys, in the ASCII view and the dots view
+        for view in ("ascii", "dots"):
+            self.frame.set_view(view)
+            tab.text.SetInsertionPoint(7)
+            tab.settings["speak_letter_on_move"] = False
+            speech.spoken.clear()
+            tab.after_move(False)
+            self.assertEqual(speech.spoken, [], view)
+            tab.settings["speak_letter_on_move"] = True
+            tab.after_move(False)
+            self.assertEqual(speech.spoken[-1:], ["ಣ"], view)
         tab.sixkey = True
         self.frame.set_view("ascii")
         tab.text.SetInsertionPointEnd()
