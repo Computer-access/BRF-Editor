@@ -95,6 +95,25 @@ def fix(text: str, positions: list[int], cells: str) -> str:
     return "".join(_add_visargas(out, out_pos, positions, cells))
 
 
+def letter_to_speak(text: str) -> str:
+    """A vowel sign or a halant alone means little to a speech synthesizer: say the vowel, or
+    "halant"."""
+    if len(text) == 1:
+        b = _block(text)
+        if b and b[1] in SIGN_TO_VOWEL:
+            return chr(b[0] + SIGN_TO_VOWEL[b[1]])
+        names = {0x4D: "halant", 0x01: "chandrabindu", 0x02: "anusvara", 0x03: "visarga"}
+        if b and b[1] in names:
+            return names[b[1]]
+    return text
+
+
+def nna_of(ch: str) -> str:
+    """ಕ (the stand-in for the cell of ಣ) -> ಣ in the same script; anything else unchanged."""
+    b = _block(ch)
+    return chr(b[0] + 0x23) if b and b[1] == 0x15 else ch
+
+
 VISARGA_CELL = 0x2820   # ⠠ dots 6
 
 

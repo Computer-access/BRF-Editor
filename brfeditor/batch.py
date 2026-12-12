@@ -11,6 +11,7 @@ them all in one run with one progress window.
 from __future__ import annotations
 
 import logging
+import itertools
 import os
 import time
 from dataclasses import dataclass
@@ -125,8 +126,12 @@ def spool_dir() -> Path:
     return d
 
 
+_spool_count = itertools.count()
+
+
 def spool_add(paths) -> None:
-    name = f"{time.time_ns()}-{os.getpid()}.txt"
+    # the Windows clock can give two calls the same time, so a counter keeps the names apart
+    name = f"{time.time_ns():020d}-{os.getpid()}-{next(_spool_count):06d}.txt"
     tmp = spool_dir() / (name + ".tmp")
     tmp.write_text("\n".join(str(Path(p).resolve()) for p in paths), encoding="utf-8")
     os.replace(tmp, spool_dir() / name)

@@ -84,8 +84,12 @@ FALLBACK = {
 }
 _DIGITS = dict(zip("⠚⠁⠃⠉⠙⠑⠋⠛⠓⠊", "0123456789"))
 _D = "[" + "".join(_DIGITS) + "]+"
-_NUMBER = re.compile("⠼" + _D + "(?:[⠨⠲⠂]⠼?" + _D + ")*")     # 10.5, 1,000
-_NUMBER_CELLS = dict(_DIGITS, **{"⠨": ".", "⠲": ".", "⠂": ","})
+_NUMBER = re.compile("⠼" + _D + "(?:[⠨⠲⠂⠤]⠼?" + _D + ")*")     # 10.5, 1,000, 10-20
+_NUMBER_CELLS = dict(_DIGITS, **{"⠨": ".", "⠲": ".", "⠂": ",", "⠤": "-"})
+# In Bharati braille the number sign (dots 3456) is also the letter ಣ ण ண.  A number starts a
+# word; the sign after a letter, or with no digit after it, is the letter.
+_NUMBER_BEFORE = " ⠀⠶⠦⠴⠤"
+_NNA_STAND_IN = "⠅"        # read the letter as ಕ (liblouis mixes up the sign), then put ಣ back
 
 
 class Translator:
@@ -226,22 +230,55 @@ class Translator:
         out = []
         last = 0
         for m in _NUMBER.finditer(cells):
+            if m.start() and cells[m.start() - 1] not in _NUMBER_BEFORE:
+                continue                        # ಣ inside a word, as in ಗುಣಿ ಕಾಣದ
             out.append(self._back_part(cells[last:m.start()], "".join(out)[-1:]))
             out.append("".join(_NUMBER_CELLS.get(c, "") for c in m.group(0)))
             last = m.end()
         out.append(self._back_part(cells[last:], "".join(out)[-1:]))
+        for i in range(1, len(out)):          # the bracket after a number closes it: (5)
+            if out[i].startswith("(") and out[i - 1][-1:].isalnum():
+                out[i] = ")" + out[i][1:]
         text = "".join(out).replace(" -- ", " - ")      # a spaced hyphen is written as a dash
         return indic.tamil_fix(text) if self.lang.script == "Tamil" else text
 
     def _back_part(self, cells: str, before: str = "") -> str:
         if not cells:
             return ""
+        nna = {i for i, c in enumerate(cells) if c == "⠼"}
+        nna |= {i - 1 for i in nna if i and cells[i - 1] == "⠈"}      # ಣ್ comes at the halant
+        if nna:
+            cells = cells.replace("⠼", _NNA_STAND_IN)
         text, pos = lou.back_translate_cells(self.table, cells)
         if self.lang.script == "Tamil":
             text = indic.tamil_letters(text)
         text, pos = self._split_symbols(text, pos, cells)
+        if nna and len(pos) == len(text):
+            text = "".join(indic.nna_of(ch) if pos[i] in nna else ch for i, ch in enumerate(text))
         text = indic.question_marks(text, pos, cells, before)
         return indic.fix(text, pos, cells)
+
+    def letter_at(self, word: str, i: int) -> str:
+        """What cell i of a word (Unicode braille, no blanks) stands for in the language: the
+        letter, vowel sign, halant or digit it adds to the word."""
+        from . import brl
+        word = brl.to_unicode(word)
+        if not 0 <= i < len(word):
+            return ""
+        if word[i] == "⠼" and self.lang.script and i + 1 < len(word) and word[i + 1] in _DIGITS and (
+                i == 0 or word[i - 1] in _NUMBER_BEFORE):
+            return "number sign"
+        before = self.to_text(word[:i]) if i else ""
+        now = self.to_text(word[:i + 1])
+        k = 0
+        while k < min(len(before), len(now)) and before[k] == now[k]:
+            k += 1
+        new = now[k:]
+        if not new:                       # the cell changes nothing that shows: say it alone
+            new = self.to_text(word[i])
+        if not new.strip():
+            return brl.describe_cell(word[i])
+        return indic.letter_to_speak(new)
 
     def left_out_message(self) -> str:
         """A sentence about the characters left out, or ""."""

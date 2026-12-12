@@ -1,5 +1,14 @@
 # Changes
 
+## 1.2.0
+
+- The letter of the language is spoken for the cell at the cursor when you move left or right in braille, and
+  for each cell typed with six-key input (ಕ for ⠅, ಆ for a vowel sign, "halant", "number sign"). F8 speaks it
+  too. A setting turns it off.
+- The number sign is also the letter ಣ ण ண: inside a word it is now read as the letter (ಗುಣಿ, ಕಾಣದ, ಹಣ್ಣು), not as
+  a number. ಣ with a halant (ಣ್ಣ, ಣ್ವ) is read correctly in Kannada.
+- Numbers like 10-20 and a bracket closing after a number, (5), are read correctly.
+
 ## 1.1.0
 
 - Typing works in a new BRF file; typing in the language view moves to Braille ASCII.
