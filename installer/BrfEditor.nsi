@@ -93,7 +93,11 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+  StrCpy $R9 $INSTDIR                 ; a folder given with /D= (MULTIUSER_INIT would replace it)
   !insertmacro MULTIUSER_INIT
+  ${If} $R9 != ""
+    StrCpy $INSTDIR $R9
+  ${EndIf}
   StrCpy $OptContextMenu ${BST_CHECKED}
   StrCpy $OptSendTo ${BST_CHECKED}
   StrCpy $OptOpenBrf ${BST_UNCHECKED}
