@@ -80,7 +80,7 @@ press space or new line.
 
 Tools
 Ctrl+B  Batch convert documents to braille
-Ctrl+Shift+O  Settings
+Ctrl+Shift+O  Settings (preferences)
 F1  User guide
 Shift+F1  User guide in Kannada
 """
@@ -215,7 +215,7 @@ class MainFrame(wx.Frame):
             item(t, "&Add \"Convert to BRF\" to the Explorer context menu", self.on_shell_register)
             item(t, "&Remove it from the Explorer context menu", self.on_shell_unregister)
         t.AppendSeparator()
-        item(t, "&Settings...\tCtrl+Shift+O", self.on_settings)
+        item(t, "&Settings (preferences)...\tCtrl+Shift+O", self.on_settings)
         mb.Append(t, "&Tools")
 
         h = wx.Menu()

@@ -4,7 +4,7 @@ rem  BRF Editor - INSTALLER : build, test, make BrfEditor.exe, make the setup
 rem  Result: dist\BrfEditor-<version>-setup.exe
 rem    installer.cmd          build + all tests + installer
 rem    installer.cmd notest   skip the tests (faster)
-rem  Needs Inno Setup 6 (https://jrsoftware.org/isinfo.php  or  winget install JRSoftware.InnoSetup).
+rem  Needs NSIS 3 (https://nsis.sourceforge.io  or  winget install NSIS.NSIS).
 rem  PyInstaller is installed into .venv automatically when missing.
 rem ======================================================================
 setlocal EnableExtensions EnableDelayedExpansion
@@ -25,18 +25,18 @@ if errorlevel 1 ( echo [ERROR] build or tests failed - no installer made. & goto
 echo.
 echo ===== BRF Editor : installer =====
 
-rem ---------- 2. Inno Setup ----------
-set "ISCC="
-for /f "delims=" %%M in ('where iscc 2^>nul') do if not defined ISCC set "ISCC=%%M"
-for %%D in ("%ProgramFiles(x86)%\Inno Setup 6" "%ProgramFiles%\Inno Setup 6" "%LOCALAPPDATA%\Programs\Inno Setup 6") do (
-    if not defined ISCC if exist "%%~D\ISCC.exe" set "ISCC=%%~D\ISCC.exe"
+rem ---------- 2. NSIS ----------
+set "MAKENSIS="
+for /f "delims=" %%M in ('where makensis 2^>nul') do if not defined MAKENSIS set "MAKENSIS=%%M"
+for %%D in ("%ProgramFiles(x86)%\NSIS" "%ProgramFiles%\NSIS" "%LOCALAPPDATA%\Programs\NSIS") do (
+    if not defined MAKENSIS if exist "%%~D\makensis.exe" set "MAKENSIS=%%~D\makensis.exe"
 )
-if not defined ISCC (
-    echo [ERROR] Inno Setup 6 was not found. Install it from https://jrsoftware.org/isinfo.php
-    echo         or run:  winget install JRSoftware.InnoSetup   then run installer.cmd again.
+if not defined MAKENSIS (
+    echo [ERROR] NSIS 3 was not found. Install it from https://nsis.sourceforge.io
+    echo         or run:  winget install NSIS.NSIS   then run installer.cmd again.
     goto :fail
 )
-echo [ok] Inno Setup: !ISCC!
+echo [ok] NSIS: !MAKENSIS!
 
 rem ---------- 3. PyInstaller ----------
 "%PY%" -m PyInstaller --version >nul 2>nul
@@ -62,9 +62,9 @@ if not exist dist\BrfEditor\data\liblouis\liblouis.dll (
 )
 
 rem ---------- 5. setup.exe ----------
-echo [..] making the setup with Inno Setup
-"!ISCC!" /Q /DAppVersion=%APP_VERSION% installer\BrfEditor.iss
-if errorlevel 1 ( echo [ERROR] Inno Setup failed & goto :fail )
+echo [..] making the setup with NSIS
+"!MAKENSIS!" /V2 /DAPP_VERSION=%APP_VERSION% installer\BrfEditor.nsi
+if errorlevel 1 ( echo [ERROR] NSIS failed & goto :fail )
 echo [ok] dist\BrfEditor-%APP_VERSION%-setup.exe
 echo ===== installer finished successfully =====
 set "BRF_NOPAUSE=%BRF_NOPAUSE_SAVED%"

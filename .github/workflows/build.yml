@@ -1,5 +1,5 @@
 # Windows build on every push and pull request: liblouis (64-bit release, checked with SHA-256),
-# build.cmd, all tests (test.cmd), then BrfEditor.exe and the setup (installer.cmd notest).
+# build.cmd, all tests (test.cmd), then BrfEditor.exe and the NSIS setup (installer.cmd notest), which is installed and uninstalled once.
 # The setup is uploaded as the "BrfEditor-setup" artifact of every run.
 # A version tag (v1.0.0) must match APP_VERSION in brfeditor/config.py and publishes a GitHub release.
 name: build
@@ -50,10 +50,11 @@ jobs:
         shell: cmd
         run: call test.cmd
 
-      - name: Inno Setup
+      - name: NSIS
         shell: pwsh
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
 
       - name: Program and installer
         shell: cmd
@@ -83,6 +84,46 @@ jobs:
           $t
           if ($t -match '\\x') { throw "The Tamil BRF holds character codes" }
           if (-not $t.ToLower().Contains('#abc')) { throw "The Tamil BRF has no number: brfeditor\tables was not found" }
+
+      - name: Setup installs and uninstalls (silent, for the current user)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter "BrfEditor-*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "No setup made" }
+          $dir = "$env:RUNNER_TEMP\BRF Editor test"
+          $p = Start-Process $setup.FullName -ArgumentList '/S','/CurrentUser',"/D=$dir" -PassThru -Wait
+          "setup exit code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "The setup failed" }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BRF Editor"
+          foreach ($f in "$dir\BrfEditor.exe", "$dir\uninstall.exe", "$dir\_internal\docs\user-guide.html",
+                         "$dir\_internal\docs\user-guide-kn.html", "$dir\data\liblouis\liblouis.dll",
+                         "$menu\BRF Editor.lnk", "$menu\BRF Editor user guide.lnk",
+                         "$menu\BRF Editor user guide in Kannada.lnk", "$menu\Uninstall BRF Editor.lnk",
+                         "$env:APPDATA\Microsoft\Windows\SendTo\BRF Editor (convert to BRF).lnk") {
+            if (-not (Test-Path -LiteralPath $f)) { throw "Missing after setup: $f" }
+          }
+          $u = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BrfEditor"
+          "Apps and features: $($u.DisplayName) $($u.DisplayVersion)"
+          $cmd = (Get-ItemProperty "HKCU:\Software\Classes\SystemFileAssociations\.docx\shell\BrfEditor.Convert\command").'(default)'
+          "Explorer command: $cmd"
+          if (-not $cmd.Contains("$dir\BrfEditor.exe")) { throw "The Explorer command is wrong" }
+          # the installed program converts
+          $doc = "$env:RUNNER_TEMP\smoke-installed"
+          New-Item -ItemType Directory -Force $doc | Out-Null
+          Set-Content -Path "$doc\k.txt" -Value "ಕನ್ನಡ ಗುಣಿ" -Encoding utf8
+          $env:BRFEDITOR_HOME = "$env:RUNNER_TEMP\brfhome2"
+          Start-Process "$dir\BrfEditor.exe" -ArgumentList '--convert','--quiet','--language','kn',"$doc\k.txt" -Wait
+          if (-not (Get-ChildItem $doc -Recurse -Filter *.brf)) { throw "The installed program made no BRF file" }
+          # uninstall: it runs from a copy in TEMP, so wait for the folder to go
+          Start-Process "$dir\uninstall.exe" -ArgumentList '/CurrentUser','/S' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\BrfEditor.exe"); $i++) { Start-Sleep 1 }
+          foreach ($f in "$dir\BrfEditor.exe", "$dir\_internal", $menu,
+                         "$env:APPDATA\Microsoft\Windows\SendTo\BRF Editor (convert to BRF).lnk") {
+            if (Test-Path -LiteralPath $f) { throw "Left after uninstall: $f" }
+          }
+          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BrfEditor") { throw "Uninstall key left" }
+          if (Test-Path "HKCU:\Software\Classes\SystemFileAssociations\.docx\shell\BrfEditor.Convert") { throw "Explorer command left" }
+          "Setup and uninstall work."
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4

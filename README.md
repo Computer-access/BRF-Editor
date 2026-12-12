@@ -10,7 +10,7 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
 - **ಸ್ಥಾಪನೆ:** `BrfEditor-<version>-setup.exe` ಚಲಾಯಿಸಿ. ಅಡ್ಮಿನ್ ಅನುಮತಿ ಬೇಕಿಲ್ಲ.
 - **ಮೂಲ ಕೋಡ್‌ನಿಂದ ಚಲಾಯಿಸಲು:** `run.cmd` ಮೇಲೆ ಎಂಟರ್ ಒತ್ತಿ. ಮೊದಲ ಬಾರಿ ಅದು `build.cmd` ಚಲಾಯಿಸಿ ಪ್ಯಾಕೇಜ್‌ಗಳನ್ನು ಸ್ಥಾಪಿಸುತ್ತದೆ (ಇಂಟರ್ನೆಟ್ ಬೇಕು, 64-ಬಿಟ್ Python 3.10 ಅಥವಾ ಹೊಸದು).
 - **ಪರೀಕ್ಷೆಗಳು:** `test.cmd`.
-- **ಇನ್‌ಸ್ಟಾಲರ್ ಮಾಡಲು:** `installer.cmd` (Inno Setup 6 ಬೇಕು: `winget install JRSoftware.InnoSetup`). ಫಲಿತಾಂಶ `dist\BrfEditor-<version>-setup.exe`.
+- **ಇನ್‌ಸ್ಟಾಲರ್ ಮಾಡಲು:** `installer.cmd` (NSIS 3 ಬೇಕು: `winget install NSIS.NSIS`). ಫಲಿತಾಂಶ `dist\BrfEditor-<version>-setup.exe`.
 - **ಸ್ವಚ್ಛಗೊಳಿಸಲು:** `clean.cmd`.
 - BRF ತೆರೆಯಿರಿ (Ctrl+O). Ctrl+3 ಒತ್ತಿದರೆ ಬ್ರೈಲ್ ಸಾಲುಗಳು ಕನ್ನಡ ಪದಗಳಾಗಿ ಓದುತ್ತವೆ. Ctrl+1 ಬ್ರೈಲ್ ASCII, Ctrl+2 ಚುಕ್ಕೆಗಳು.
 - ಆರು ಕೀಲಿ ಬ್ರೈಲ್ ಟೈಪಿಂಗ್: Ctrl+Shift+K. F D S J K L = ಚುಕ್ಕೆ 1 2 3 4 5 6.
@@ -54,7 +54,7 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
 | `build.cmd` | Finds 64-bit Python, makes `.venv`, installs `requirements.txt`, puts liblouis in `data\liblouis` (from NVDA if it is 64-bit, otherwise the liblouis 3.40.0 release, checked with SHA-256). |
 | `run.cmd` | Builds if needed and starts BRF Editor from the source. Files dropped on it are opened. |
 | `test.cmd` | Builds if needed and runs all tests. |
-| `installer.cmd` | Build, tests, `BrfEditor.exe` (PyInstaller) and `dist\BrfEditor-<version>-setup.exe` (Inno Setup 6). `installer.cmd notest` skips the tests. |
+| `installer.cmd` | Build, tests, `BrfEditor.exe` (PyInstaller) and `dist\BrfEditor-<version>-setup.exe` (NSIS 3, `installer\BrfEditor.nsi`). `installer.cmd notest` skips the tests. |
 | `clean.cmd` | Removes `.venv`, `build` and `dist`. |
 
 GitHub Actions builds and tests on Windows for every push and pull request and uploads the setup as an artifact.

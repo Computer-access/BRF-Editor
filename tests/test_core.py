@@ -551,3 +551,15 @@ class SettingsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InstallerScriptTests(unittest.TestCase):
+    def test_nsis_script_covers_the_program(self):
+        from brfeditor.documents import OPEN_EXTENSIONS
+        nsi = (Path(__file__).resolve().parent.parent / "installer" / "BrfEditor.nsi").read_text(encoding="utf-8")
+        for ext in OPEN_EXTENSIONS:
+            self.assertIn(f"!insertmacro ConvertVerb {ext}\n", nsi)
+            self.assertIn(f"!insertmacro RemoveVerbsFor ${{ROOT}} {ext}\n", nsi)
+        for doc in ("user-guide.html", "user-guide-kn.html"):
+            self.assertIn(doc, nsi)
+        self.assertIn("WriteUninstaller", nsi)

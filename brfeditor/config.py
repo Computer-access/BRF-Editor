@@ -64,7 +64,8 @@ DEFAULTS = {
     "view": "translated",            # braille view of a BRF file: ascii, dots, translated
     "speak_line_translation": True,  # speak the language text of a braille line when the caret moves to it
     "speak_typed_cells": True,
-    "speak_letter_on_move": True,    # speak the letter of the language for the cell at the cursor and each cell typed
+    "speak_letter_on_move": True,    # arrow keys in the Braille ASCII and dots views speak the letter of the language
+    "speak_typed_letter": True,      # each cell typed with six-key input speaks the letter of the language
     "speak_cell_on_move": False,     # speak the dots of the cell when the caret moves left or right in a braille view
     "translate_typed_text": True,    # text of the language typed in a braille view becomes braille when the line is left
     "emboss": {"printer": "", "copies": 1},

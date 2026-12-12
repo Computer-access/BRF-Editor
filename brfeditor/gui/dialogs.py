@@ -159,7 +159,7 @@ class LanguageDialog(wx.Dialog):
 
 class SettingsDialog(wx.Dialog):
     def __init__(self, parent, settings, shell_available: bool):
-        super().__init__(parent, title=f"{APP_NAME} settings", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=f"{APP_NAME} settings (preferences)", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.settings = settings
         st = settings.data
         s = wx.BoxSizer(wx.VERTICAL)
@@ -170,13 +170,15 @@ class SettingsDialog(wx.Dialog):
         gs = wx.BoxSizer(wx.VERTICAL)
         self.lang_choices = translator.language_choices()
         self.language = _choice(g, gs, "Braille &language:", self.lang_choices, st["language"])
+        self.speak_letter = _check(g, gs, "Speak lette&rs in the language when moving with the arrow keys "
+                                   "(Braille ASCII and Braille dots views)", st.get("speak_letter_on_move", True))
         self.digits = _choice(g, gs, "&Numbers in back-translated text:", DIGIT_CHOICES, st["digits"])
         self.view = _choice(g, gs, "&View of a BRF file when it opens:", VIEW_CHOICES, st["view"])
         self.speak_line = _check(g, gs, "&Speak the language text of a braille line when the cursor moves to it",
                                  st["speak_line_translation"])
         self.speak_cells = _check(g, gs, "Speak the &dots of each cell typed with six-key input", st["speak_typed_cells"])
-        self.speak_letter = _check(g, gs, "Speak the lette&r of the language for the cell at the cursor and each cell "
-                                   "typed", st.get("speak_letter_on_move", True))
+        self.speak_typed_letter = _check(g, gs, "Speak the letter in the language for &each cell typed with six-key "
+                                         "input", st.get("speak_typed_letter", True))
         self.speak_move = _check(g, gs, "Speak the dots of the cell when the cursor &moves left or right in braille",
                                  st.get("speak_cell_on_move", False))
         self.translate_typed = _check(g, gs, "Text of the language &typed in a braille view becomes braille when you "
@@ -259,6 +261,7 @@ class SettingsDialog(wx.Dialog):
         st["speak_line_translation"] = self.speak_line.GetValue()
         st["speak_typed_cells"] = self.speak_cells.GetValue()
         st["speak_letter_on_move"] = self.speak_letter.GetValue()
+        st["speak_typed_letter"] = self.speak_typed_letter.GetValue()
         st["speak_cell_on_move"] = self.speak_move.GetValue()
         st["translate_typed_text"] = self.translate_typed.GetValue()
         st["text_paragraphs"] = _value(self.paragraphs)
