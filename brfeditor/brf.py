@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import html
+import logging
 import os
 import re
 import uuid
@@ -21,6 +22,7 @@ from .config import APP_NAME, PAGE_DEFAULTS
 from .documents import Block
 
 BLANK = brl.BLANK
+log = logging.getLogger(__name__)
 
 EXPORT_FORMATS = [
     # key, label, extension
@@ -108,11 +110,53 @@ def looks_like_braille(text: str) -> bool:
     return sum(1 for c in sample if brl.is_unicode_braille(c)) > len(sample) / 2
 
 
+def _typed_text(line: str) -> list[tuple[bool, str]]:
+    """A typed line in parts: (text of the language, part).  The brackets, marks and digits that belong to the
+    text are read with it and not as Braille ASCII: the words that hold a letter of the language go whole, and
+    the line goes whole when it has no word of Braille ASCII letters or of braille cells."""
+    words = re.split(r"([ \t]+)", line)
+
+    def is_text(w):
+        return has_text_to_translate(w) and not re.search(r"[A-Za-z`@$\u2800-\u28ff]", w)
+
+    def is_neutral(w):                       # 50% - 2026
+        return not re.search(r"[A-Za-z\u2800-\u28ff]", w) and not has_text_to_translate(w)
+
+    whole = all(is_text(w) or is_neutral(w) for w in words)
+    parts: list[tuple[bool, str]] = []
+    for w in words:
+        text = is_text(w) or whole and bool(w.strip())
+        if parts and (parts[-1][0] == text or not w.strip()):
+            parts[-1] = (parts[-1][0], parts[-1][1] + w)
+        else:
+            parts.append((text, w))
+    return parts
+
+
 def to_cells(line: str, translate=None) -> str:
     """A line typed or read in a braille view -> Unicode braille.  Braille ASCII and Unicode
     braille stay as they are and a tab is a blank cell.  Text of another script (Kannada typed on
     a Kannada keyboard, for example) is translated into braille with translate(text) when it is
     given, otherwise it becomes blank cells, so nothing that is not braille gets into a BRF file."""
+    if translate is not None and has_text_to_translate(line):
+        out = []
+        for is_text, part in _typed_text(line):
+            cells = None
+            if is_text:
+                core = part.strip(" \t")
+                try:
+                    cells = translate(core)
+                except Exception:                       # liblouis missing or the table failed
+                    log.exception("typed text was not translated")
+                if cells:
+                    lead = len(part) - len(part.lstrip(" \t"))
+                    cells = BLANK * lead + cells + BLANK * (len(part) - lead - len(core))
+            out.append(cells or _to_cells(part, translate))
+        return "".join(out)
+    return _to_cells(line, translate)
+
+
+def _to_cells(line: str, translate=None) -> str:
     out: list[str] = []
     run: list[str] = []
 
@@ -415,6 +459,9 @@ def layout(blocks: list[Block], translate, page: dict | None = None) -> BrfDocum
             ind = 2 * b.level
             for line in wrap_cells(cells, width, ind, ind + 2):
                 pg.add_line(line)
+        elif b.kind == "line":                               # Enter inside a paragraph: a new line at the margin
+            for line in wrap_cells(cells, width, 0, ri):
+                pg.add_line(line)
         else:
             if p["blank_line_between_paragraphs"] and not first:
                 pg.add_blank()
@@ -436,23 +483,32 @@ PAGE_NUMBER_RX = re.compile("\u2800{3,}\u283c[\u2801\u2803\u2809\u2819\u2811\u28
 def paragraphs(doc: BrfDocument) -> list[Block]:
     """Braille paragraphs of a laid-out BRF file: braille page numbers at the end of the first
     or last line of a page are removed; a new paragraph starts at an indented line or after a
-    blank line; a line indented 8 cells or more stands alone (a centred heading)."""
+    blank line; a line indented 8 cells or more stands alone (a centred heading).  A line that ends
+    although the next word had room on it was ended with Enter: what follows is a "line" block."""
     paras: list[Block] = []
     cur: list[str] = []
+    kind = "para"
+    room = 0                     # cells that were free after the last line
+    width = max((len(l.replace(" ", BLANK).rstrip(BLANK)) for p in doc.pages for l in p), default=0)
 
-    def flush():
+    def flush(next_kind="para"):
+        nonlocal kind
         if cur:
-            paras.append(Block("para", BLANK.join(cur)))
+            paras.append(Block(kind, BLANK.join(cur)))
             cur.clear()
+        kind = next_kind
 
     for page_lines in doc.pages:
         n = len(page_lines)
         for i, line in enumerate(page_lines):
             line = line.replace(" ", BLANK)
+            full = width
             if i in (0, n - 1):
                 without = PAGE_NUMBER_RX.sub("", line)
                 if without != line and not without.strip(BLANK):
                     continue                           # a line with only the page number
+                if without != line:
+                    full -= len(line[len(without):].lstrip(BLANK)) + 3        # the number and the blanks before it
                 line = without
             stripped = line.strip(BLANK)
             if not stripped:
@@ -464,7 +520,10 @@ def paragraphs(doc: BrfDocument) -> list[Block]:
             if lead >= 8:
                 paras.append(Block("heading", stripped, 1))
                 continue
+            if cur and len(stripped.split(BLANK, 1)[0]) + 1 <= room:
+                flush("line")
             cur.append(stripped)
+            room = full - len(line.rstrip(BLANK))
     flush()
     return paras
 

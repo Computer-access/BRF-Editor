@@ -10,6 +10,7 @@ import wx
 
 from .. import brf, documents, translator
 from ..config import APP_NAME, PAGE_DEFAULTS
+from . import ctxmenu
 
 PAGE_PRESETS = [
     ("40 cells x 25 lines (standard, 11 x 11.5 inch paper)", 40, 25),
@@ -20,7 +21,7 @@ PAGE_PRESETS = [
     ("32 cells x 25 lines", 32, 25),
     ("30 cells x 27 lines", 30, 27),
 ]
-PAGE_NUMBER_CHOICES = [("bottom", "Bottom right"), ("top", "Top right"), ("none", "No page numbers")]
+PAGE_NUMBER_CHOICES = [("top", "Top right"), ("bottom", "Bottom right"), ("none", "No page numbers")]
 HEADING_CHOICES = [("bana", "Braille standard: level 1 centred, level 2 at cell 5, others at cell 7"),
                    ("centred", "All headings centred"), ("left", "All headings at the margin")]
 CASE_CHOICES = [("lower", "Lower case letters (a b c)"), ("upper", "Capital letters (A B C)")]
@@ -28,7 +29,8 @@ LINE_END_CHOICES = [("crlf", "Windows (CR LF), best for Duxbury"), ("lf", "LF on
 VIEW_CHOICES = [("translated", "Language text (back-translated)"), ("ascii", "Braille ASCII (BRF characters)"),
                 ("dots", "Braille dots (Unicode braille)")]
 DIGIT_CHOICES = [("western", "Western digits 0-9"), ("native", "Digits of the language (೦-೯, ०-९)")]
-PARAGRAPH_CHOICES = [("line", "Every line is a paragraph"), ("blank", "Paragraphs are separated by blank lines")]
+PARAGRAPH_CHOICES = [("enter", "Starts a new line; a blank line starts a paragraph"), ("line", "Starts a paragraph"),
+                     ("blank", "Nothing: lines are joined until a blank line")]
 OUTPUT_CHOICES = [("same", "In the same folder as the document"), ("subfolder", "In a subfolder of the document's folder"),
                   ("folder", "In one folder I choose")]
 
@@ -151,6 +153,7 @@ class LanguageDialog(wx.Dialog):
         self.SetSizer(s)
         self.SetSize((520, 480))
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.EndModal(wx.ID_OK))
+        ctxmenu.bind(self.list, lambda: [("&Choose this language\tEnter", lambda: self.EndModal(wx.ID_OK))])
         self.list.SetFocus()
 
     def get(self) -> str:
@@ -166,12 +169,15 @@ class SettingsDialog(wx.Dialog):
         self.book = wx.Notebook(self)
 
         # General
-        g = wx.Panel(self.book)
+        g = wx.ScrolledWindow(self.book, style=wx.VSCROLL | wx.TAB_TRAVERSAL)
+        g.SetScrollRate(0, 20)
         gs = wx.BoxSizer(wx.VERTICAL)
         self.lang_choices = translator.language_choices()
         self.language = _choice(g, gs, "Braille &language:", self.lang_choices, st["language"])
         self.speak_letter = _check(g, gs, "Speak lette&rs in the language when moving with the arrow keys "
                                    "(Braille ASCII and Braille dots views)", st.get("speak_letter_on_move", True))
+        self.skip_danda = _check(g, gs, "Leave out the space before a &full stop (danda) in braille: Sanskrit, Hindi and "
+                                 "other Indian languages", st.get("skip_danda_space", False))
         self.digits = _choice(g, gs, "&Numbers in back-translated text:", DIGIT_CHOICES, st["digits"])
         self.view = _choice(g, gs, "&View of a BRF file when it opens:", VIEW_CHOICES, st["view"])
         self.speak_line = _check(g, gs, "&Speak the language text of a braille line when the cursor moves to it",
@@ -183,8 +189,9 @@ class SettingsDialog(wx.Dialog):
                                  st.get("speak_cell_on_move", False))
         self.translate_typed = _check(g, gs, "Text of the language &typed in a braille view becomes braille when you "
                                       "leave the line", st.get("translate_typed_text", True))
-        self.paragraphs = _choice(g, gs, "Paragraphs in te&xt files (.txt, .rtf):", PARAGRAPH_CHOICES, st["text_paragraphs"])
+        self.paragraphs = _choice(g, gs, "Enter in plain te&xt (.txt, .md, typed text):", PARAGRAPH_CHOICES, st["text_paragraphs"])
         g.SetSizer(gs)
+        g.FitInside()
         self.book.AddPage(g, "General")
 
         # Page
@@ -257,6 +264,7 @@ class SettingsDialog(wx.Dialog):
         st = self.settings.data
         st["language"] = _value(self.language)
         st["digits"] = _value(self.digits)
+        st["skip_danda_space"] = self.skip_danda.GetValue()
         st["view"] = _value(self.view)
         st["speak_line_translation"] = self.speak_line.GetValue()
         st["speak_typed_cells"] = self.speak_cells.GetValue()
@@ -325,6 +333,9 @@ class BatchDialog(wx.Dialog):
             b.Bind(wx.EVT_BUTTON, handler)
             row.Add(b, 0, wx.ALL, 4)
         s.Add(row)
+        ctxmenu.bind(self.list, lambda: [
+            ("Add &files...", lambda: self.on_add_files(None)), ("Add a f&older...", lambda: self.on_add_folder(None)),
+            ("&Remove selected", lambda: self.on_remove(None), len(self.list.GetSelections()) > 0)])
         bt = settings["batch"]
         self.language = _choice(self, s, "Braille &language:", translator.language_choices(),
                                 bt.get("language") or settings["language"])

@@ -67,6 +67,7 @@ Ctrl+Shift+I  Insert text of the language in braille at the cursor
 Ctrl+Shift+F  Braille information: pages, lines, cells and layout problems
 
 Typing in a BRF file
+The Applications key (or Shift+F10, or a right click) opens a menu for the text at the cursor.
 In the Braille ASCII view letters and signs are braille characters (a is dot 1).
 Text of the language typed with its keyboard (Kannada, for example) becomes braille
 when you leave the line. In the language text view any typing key moves you to
@@ -141,7 +142,7 @@ class MainFrame(wx.Frame):
         recent = wx.Menu()
         self.history.UseMenu(recent)
         f.AppendSubMenu(recent, "&Recent files")
-        self.Bind(wx.EVT_MENU_RANGE, self.on_recent, id=wx.ID_FILE1, id2=wx.ID_FILE9)
+        self.Bind(wx.EVT_MENU_RANGE, self.on_recent, id=wx.ID_FILE1, id2=wx.ID_FILE1 + 9)
         f.AppendSeparator()
         item(f, "&Save\tCtrl+S", self.on_save)
         item(f, "Save &as...\tCtrl+Shift+S", self.on_save_as)
@@ -225,6 +226,42 @@ class MainFrame(wx.Frame):
         item(h, "&About BRF Editor", self.on_about)
         mb.Append(h, "&Help")
         self.SetMenuBar(mb)
+
+    def text_menu(self) -> list:
+        """The menu of the Applications key, Shift+F10 and right click in the text of the open file: the
+        commands of the menu bar that are about the text at the cursor."""
+        tab = self.tab
+        if not tab:
+            return []
+        text, brf_file = tab.text, tab.kind == "brf"
+        start, end = text.GetSelection()
+        edit, chosen = text.IsEditable(), start != end
+        speak = [("Speak the &line in the language\tF5", lambda: self.on_speak_line(None)),
+                 ("Speak the &word in the language\tF6", lambda: self.on_speak_word(None)),
+                 ("Speak the &dots of the cell\tF7", lambda: self.on_speak_cell(None)),
+                 ("Speak the le&tter in the language\tF8", lambda: self.on_speak_letter(None))]
+        menu = [("&Undo\tCtrl+Z", text.Undo, text.CanUndo()), ("&Redo\tCtrl+Y", text.Redo, text.CanRedo()), None,
+                ("Cu&t\tCtrl+X", text.Cut, edit and chosen), ("&Copy\tCtrl+C", text.Copy, chosen),
+                ("&Paste\tCtrl+V", text.Paste, edit), ("Select a&ll\tCtrl+A", text.SelectAll), None]
+        if brf_file:
+            views = (("ascii", "Braille &ASCII\tCtrl+1"), ("dots", "Braille &dots\tCtrl+2"),
+                     ("translated", "&Language text\tCtrl+3"))
+            menu += speak + [None,
+                             ("&View", [(label, lambda v=view: self.set_view(v), tab.view != view)
+                                        for view, label in views]),
+                             ("&Insert text in braille...\tCtrl+Shift+I", lambda: self.on_insert_braille(None)),
+                             ("&Back-translate into a Unicode document\tCtrl+Shift+T",
+                              lambda: self.on_back_translate(None))]
+        else:
+            menu += speak[:1] + [("Show the document in &braille\tCtrl+Shift+B", lambda: self.on_braille_preview(None)),
+                                 ("&Export as BRF...\tCtrl+E", lambda: self.on_export_brf(None))]
+        return menu + [("Turn &six-key input off\tCtrl+Shift+K" if tab.sixkey else
+                        "Turn &six-key input on\tCtrl+Shift+K", lambda: self.on_sixkey(None)),
+                       ("Insert page break\tCtrl+Enter", lambda: self.on_page_break(None), edit), None,
+                       ("&Find...\tCtrl+F", lambda: self.on_find(None)),
+                       ("&Go to page...\tCtrl+G" if brf_file else "&Go to line...\tCtrl+L",
+                        lambda: self.on_goto_page(None) if brf_file else self.on_goto_line(None)),
+                       ("W&here am I\tF2", lambda: self.on_where(None))]
 
     # ------------------------------------------------------------------ tabs
     @property
@@ -478,7 +515,7 @@ class MainFrame(wx.Frame):
         stem = tab.path.stem if tab.path else "document"
         path = self.ask_path("Save the language text", SAVE_DOC_WILDCARD, stem + ".txt", ".txt", SAVE_DOC_EXTS)
         if path:
-            documents.save_document(path, text, "line")
+            documents.save_document(path, text, "enter")
             speech.speak("Saved " + path.name)
 
     def on_page_setup(self, _evt):

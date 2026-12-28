@@ -1,0 +1,7 @@
+# Letters that the Kannada table of liblouis has no braille for; the cells are those the other Indian tables use.
+
+letter \x0C8C 5-123 vocalic l
+letter \x0CE1 6-123 vocalic ll
+letter \x0CE2 5-123 sign vocalic l
+letter \x0CE3 6-123 sign vocalic ll
+noback sign \x0C81 3 candrabindu

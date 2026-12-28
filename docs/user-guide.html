@@ -58,14 +58,17 @@ kept. For a silent install: <code>BrfEditor-&lt;version&gt;-setup.exe /S /Curren
 <p>Start BRF Editor from the Start menu, where this guide is too, in English and in Kannada. The program
 starts with a new, empty BRF file in the Braille ASCII view, ready for typing. A file opened from Explorer, or
 given on the command line, opens instead.</p>
-<p>liblouis comes with the program. If it is missing, BRF Editor uses the liblouis of NVDA when NVDA is
-installed. If neither is found, a message says so and braille translation is not available.</p>
+<p>liblouis is inside the program (data\liblouis in its folder), so NVDA is not needed for braille translation.
+If that folder is missing, install BRF Editor again.</p>
 
 <h2 id="window">2. The window</h2>
 <p>Each open file is a tab. <kbd>Ctrl+Tab</kbd> and <kbd>Ctrl+Shift+Tab</kbd> move between them. The menus are
 File, Edit, View, Braille, Tools and Help (<kbd>Alt</kbd> opens the menu bar). The status bar shows where you
 are (page, line and cell in a BRF file; line and column in a document) and the language. <kbd>F2</kbd> speaks
 the position at any time.</p>
+<p>In the text, the <kbd>Applications</kbd> key (or <kbd>Shift+F10</kbd>, or a right click) opens a menu for the
+place of the cursor: cut, copy and paste, speak the line, word, dots or letter, the views, insert text in braille,
+back-translate or show in braille, six-key input, find, go to page and where am I.</p>
 <p>BRF Editor speaks through NVDA, JAWS or SAPI. What it says is also shown in the status bar.</p>
 
 <h2 id="read">3. Reading a BRF file</h2>
@@ -144,8 +147,13 @@ keyboard is the cause, and another keyboard may work.</p>
 <p>Documents open as text that you can read and edit: .txt, .md, .rtf, .docx, .odt, .html and .epub.
 <kbd>Ctrl+Shift+N</kbd> makes a new, empty document. Headings from Word, OpenDocument, HTML and Markdown are kept
 and become braille headings. Page breaks in a Word document can start a new braille page.</p>
-<p>Save (<kbd>Ctrl+S</kbd>) writes .txt, .md, .rtf or .docx. In a .txt or .rtf file, a paragraph is either every
-line or a block between blank lines (Settings, General).</p>
+<p>Save (<kbd>Ctrl+S</kbd>) writes .txt, .md, .rtf or .docx.</p>
+<h3>Enter, new lines and paragraphs</h3>
+<p>In plain text (.txt and .md files, text typed or pasted in BRF Editor, text inserted in braille, and batch
+conversion), <kbd>Enter</kbd> starts a new braille line, not a paragraph: the line after it begins at the margin,
+without the two blank cells. A blank line starts a new paragraph, with its two blank cells; it does not leave a blank
+braille line. In a Word document Enter is a paragraph and <kbd>Shift+Enter</kbd> a new line, as Word itself has it.
+"Enter in plain text" in Settings, General can make Enter a paragraph, or join the lines until a blank line.</p>
 
 <h2 id="convert">7. Making braille, and other braille formats</h2>
 <ul>
@@ -164,15 +172,15 @@ words instead: ₹ as "Rs.", € as "EUR", © as "(c)", and "…" as three full 
 <ul>
 <li>Paper size preset: 40 × 25 (standard 11 × 11.5 inch paper), 40 × 28, 42 × 27, 38 × 25, 34 × 27 (A4),
 32 × 25 or 30 × 27; or type the cells per line and lines per page.</li>
-<li>Braille page numbers: bottom right, top right, or none; whether the first page is numbered, and its number.</li>
+<li>Braille page numbers: top right (as it is at first), bottom right, or none; whether the first page is numbered, and its number.</li>
 <li>Paragraph indent and runover indent, in blank cells; a blank line between paragraphs.</li>
 <li>Headings: braille standard (level 1 centred, level 2 at cell 5, others at cell 7), all centred, or all at the
 margin; a blank line before headings.</li>
 <li>Whether page breaks of the document start a new braille page.</li>
 <li>Letters in the BRF file: lower case or capitals. Line ends: Windows (CR LF) or LF only.</li>
 </ul>
-<p>The defaults are the layout that Duxbury and embossers expect: 40 cells, 25 lines, the page number at the
-right of the last line with at least three blank cells before it, CR LF line ends, and a form feed after every
+<p>The defaults are a layout that Duxbury and embossers read: 40 cells, 25 lines, the page number at the
+right of the first line with at least three blank cells before it, CR LF line ends, and a form feed after every
 page. A BRF file made this way opens in Duxbury and embosses with the same pages. Keep Duxbury's page size the
 same as BRF Editor's.</p>
 
@@ -210,8 +218,31 @@ digits (0-9) or the digits of the language (೦-೯, ०-९).</p>
 used.</p>
 <p>BRF Editor corrects several mistakes of liblouis when it reads Indian braille back: vowel signs after a
 consonant, a vowel at the start of a word (ऋषि), letters next to symbols (ಳೂ, ಖ before a comma), the visarga,
-decimal numbers (10.5), a question mark after a number, the danda, and letters with a nukta typed in two parts.
-The liblouis table for Tamil has no punctuation, digits or English letters; BRF Editor adds them.</p>
+numbers (10.5, 1,000, 3:30, 1/2), a question mark after a number, the danda, and letters with a nukta typed in two parts.
+The liblouis table for Tamil has no punctuation, digits or English letters, and writes some letters with eight dots;
+BRF Editor has its own. It also adds letters that the tables for Kannada, Telugu, Gujarati, Malayalam and Odia lack.</p>
+
+<h3 id="signs">Brackets, quotation marks and percent</h3>
+<p>These signs have the same dots in every language of BRF Editor, English (India) included:</p>
+<ul>
+<li>( left bracket: dots 2356. ) right bracket: dots 2356.</li>
+<li>{ left brace: dots 56, 2356. } right brace: dots 2356, 23.</li>
+<li>[ left square bracket: dots 6, 2356. ] right square bracket: dots 2356, 3.</li>
+<li>‘ left single quote: dots 236. ’ right single quote: dots 356.</li>
+<li>“ left double quote: dots 6, 236. ” right double quote: dots 356, 3.</li>
+<li>% percent: dots 56, 23.</li>
+</ul>
+<p>The straight quotes ' and " of the keyboard are written as opening or closing quotes, from their place. An
+apostrophe inside a word (don't) stays dot 3. In English (UEB and US) these dots are different from the standard of
+those codes. A table of liblouis chosen from the end of the list of languages keeps its own dots, except the tables
+of Indian languages.</p>
+<p>When braille is read back, the opening and the closing bracket ( ) are told apart by their place, because their
+dots are the same.</p>
+
+<h3 id="danda">The space before the full stop (danda)</h3>
+<p>In Sanskrit, Hindi and other Indian languages a space is often typed before the danda (। or ॥). The braille has
+that space too. With "Leave out the space before a full stop (danda) in braille" on (Settings, General; off at first)
+the danda is written directly after the word. The text itself is not changed.</p>
 
 <h2 id="settings">13. Settings</h2>
 <p>Tools, Settings (preferences) (<kbd>Ctrl+Shift+O</kbd>) has four tabs. The settings are for the whole
@@ -228,7 +259,9 @@ program, every file and every view.</p>
 <li>Speak the dots of the cell when the cursor moves left or right in braille.</li>
 <li>Speak the dots of each cell typed with six-key input.</li>
 <li>Text of the language typed in a braille view becomes braille when you leave the line.</li>
-<li>Paragraphs in text files (.txt, .rtf): every line, or blocks separated by blank lines.</li>
+<li>Leave out the space before a full stop (danda) in braille (off at first; section 12).</li>
+<li>Enter in plain text (.txt, .md, typed text): starts a new line, as it is at first; starts a paragraph; or nothing,
+the lines are joined until a blank line (section 6).</li>
 </ul>
 <h3>Page</h3>
 <p>The page setup for new files (section 8).</p>
@@ -304,8 +337,12 @@ read as the letter (ಗುಣಿ, ಕಾಣದ), and at the start of a word foll
 that starts with ಣ is read as a number; ಫ at the end of a word (dots 235) is read as "!"; in Tamil and Kannada a
 cell standing alone can be a letter or a colon; and in Punjabi letters with a nukta (ਸ਼ ਖ਼ ਗ਼) are read back without it. The braille itself is right; the language
 text is only a help for reading.</li>
-<li><strong>Older liblouis.</strong> With the older liblouis of an old NVDA, some Hindi vowels come back wrong
-(है as हॅ). The liblouis that comes with BRF Editor (3.40) does not have this problem.</li>
+<li><strong>Signs in an old BRF file.</strong> Double quotes written with dots 236 and 356, as before version 2.6,
+are read back as single quotes, because these are now the dots of single quotes. A closing brace } with no opening
+one before it on the line is read as a bracket and a semicolon. In contracted English a bracket standing alone
+between spaces is the word "were".</li>
+<li><strong>Lines after Enter.</strong> When a BRF file is read back into text, a line that Enter ended is known from the
+room left on it. When the line was nearly full it cannot be told from a line that simply went on, and the two are joined.</li>
 <li><strong>Characters left out.</strong> Characters that the braille table cannot write are left out with a
 message (section 7).</li>
 <li><strong>The Explorer command is missing.</strong> On Windows 11 it is under "Show more options". If it is still

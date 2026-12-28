@@ -1,5 +1,4 @@
-# Windows build on every push and pull request: liblouis (64-bit release, checked with SHA-256),
-# build.cmd, all tests (test.cmd), then BrfEditor.exe and the NSIS setup (installer.cmd notest), which is installed and uninstalled once.
+# Windows build on every push and pull request: build.cmd (it downloads liblouis, checked with SHA-256), all tests (test.cmd), then BrfEditor.exe and the NSIS setup (installer.cmd notest), which is installed and uninstalled once.
 # The setup is uploaded as the "BrfEditor-setup" artifact of every run.
 # A version tag (v1.0.0) must match APP_VERSION in brfeditor/config.py and publishes a GitHub release.
 name: build
@@ -38,17 +37,18 @@ jobs:
           if ($tag -ne $version) { throw "The tag says $tag but brfeditor/config.py says APP_VERSION = $version." }
           "Tag and version agree: $version"
 
-      - name: liblouis (braille translator)
-        shell: pwsh
-        run: ./tools/get_liblouis.ps1
-
       - name: Build
         shell: cmd
         run: call build.cmd
 
       - name: Tests
         shell: cmd
-        run: call test.cmd
+        run: |
+          call test.cmd
+          set "RESULT=%errorlevel%"
+          findstr /b /c:"Ran " test_output.txt
+          findstr /c:"skipped" test_output.txt
+          exit /b %RESULT%
 
       - name: NSIS
         shell: pwsh
@@ -114,6 +114,29 @@ jobs:
           $env:BRFEDITOR_HOME = "$env:RUNNER_TEMP\brfhome2"
           Start-Process "$dir\BrfEditor.exe" -ArgumentList '--convert','--quiet','--language','kn',"$doc\k.txt" -Wait
           if (-not (Get-ChildItem $doc -Recurse -Filter *.brf)) { throw "The installed program made no BRF file" }
+          # with its own liblouis (there is no NVDA here), also from a folder with Kannada letters and a comma,
+          # and with the dots of BRF Editor for brackets, quotation marks and percent
+          foreach ($n in "$env:ProgramFiles\NVDA", "${env:ProgramFiles(x86)}\NVDA") { if (Test-Path $n) { throw "NVDA is on this computer: $n" } }
+          $other = "$env:RUNNER_TEMP\ಬ್ರೈಲ್, ಕನ್ನಡ"
+          Copy-Item $dir $other -Recurse
+          # a here-string: in "..." PowerShell takes the curly quotes for its own
+          $signs = @'
+          (ಅ) {ಆ} [ಇ] ‘ಈ’ “ಉ” 50% 'ಊ' "ಋ"
+          '@
+          foreach ($prog in $dir, $other) {
+            $out = Join-Path $env:RUNNER_TEMP ("signs" + [guid]::NewGuid().ToString("N"))
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $env:BRFEDITOR_HOME = "$out-home"
+            Set-Content -Path "$out\s.txt" -Encoding utf8 -Value $signs
+            Start-Process "$prog\BrfEditor.exe" -ArgumentList '--convert','--quiet','--language','kn',"$out\s.txt" -Wait
+            Get-Content "$out-home\brfeditor.log" -ErrorAction SilentlyContinue
+            $made = Get-ChildItem $out -Recurse -Filter *.brf | Select-Object -First 1
+            if (-not $made) { throw "No BRF file from $prog" }
+            $t = (Get-Content $made.FullName -Raw).ToLower()
+            $t
+            if (-not $t.Contains("7a7 ;7>72 ,7i7' 890 ,8u0' #ej;2")) { throw "The signs have other dots from $prog" }
+          }
+          Remove-Item $other -Recurse -Force
           # uninstall: it runs from a copy in TEMP, so wait for the folder to go
           Start-Process "$dir\uninstall.exe" -ArgumentList '/CurrentUser','/S' -Wait
           for ($i = 0; $i -lt 60 -and (Test-Path "$dir\BrfEditor.exe"); $i++) { Start-Sleep 1 }

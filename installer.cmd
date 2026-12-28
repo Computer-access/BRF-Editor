@@ -54,12 +54,13 @@ if exist dist\BrfEditor rmdir /s /q dist\BrfEditor
 if errorlevel 1 ( echo [ERROR] PyInstaller failed & goto :fail )
 if not exist dist\BrfEditor\BrfEditor.exe ( echo [ERROR] dist\BrfEditor\BrfEditor.exe is missing & goto :fail )
 echo [ok] dist\BrfEditor\BrfEditor.exe
-if exist data\liblouis\liblouis.dll (
-    xcopy /e /i /q /y data\liblouis dist\BrfEditor\data\liblouis >nul
+rem the program must have its own liblouis: on many computers there is no other
+if exist data\liblouis\liblouis.dll xcopy /e /i /q /y data\liblouis dist\BrfEditor\data\liblouis >nul
+for %%F in (liblouis.dll tables\kn.tbl tables\en-ueb-g2.ctb) do if not exist "dist\BrfEditor\data\liblouis\%%F" (
+    echo [ERROR] liblouis is not in the program: data\liblouis\%%F is missing. Run build.cmd when the internet works.
+    goto :fail
 )
-if not exist dist\BrfEditor\data\liblouis\liblouis.dll (
-    echo [WARNING] liblouis is not in the program: translation will use NVDA's liblouis if it is 64-bit.
-)
+echo [ok] liblouis is in the program
 
 rem ---------- 5. setup.exe ----------
 echo [..] making the setup with NSIS

@@ -1,5 +1,33 @@
 # Changes
 
+## 2.6.0 (unreleased)
+
+- The Applications key, Shift+F10 and a right click open a menu of BRF Editor in the text: cut, copy and paste,
+  speak the line, word, dots or letter, the three views, insert text in braille, back-translate, show in braille,
+  export, six-key input, page break, find, go to page and where am I, each with its key. Before, there was only
+  the small menu of Windows (cut, copy, paste). The menu opens at the cursor.
+- The list of languages and the list of documents to convert have such a menu too.
+- Brackets, quotation marks and % have the same dots in every language, English (India) included: ( and ) 2356;
+  { 56 2356 and } 2356 23; [ 6 2356 and ] 2356 3; ‘ 236 and ’ 356; “ 6 236 and ” 356 3; % 56 23. Straight quotes
+  open or close by their place; the apostrophe in a word stays dot 3. In English these dots differ from the UEB and
+  US standards. They are read back as the same signs. brfeditor/symbols.py is the one place to add more.
+- Settings, General: "Leave out the space before a full stop (danda) in braille", off at first.
+- Enter in plain text (.txt, .md, typed, pasted or inserted text, batch conversion) starts a new braille line and not
+  a paragraph; a blank line starts a paragraph. A setting changes it. Line breaks (Shift+Enter) of Word, RTF, HTML and
+  OpenDocument files are kept in braille.
+- Braille page numbers are at the top right unless you choose another place. Settings saved by an earlier version
+  that had them at the bottom right move to the top right once.
+- liblouis is always the program's own copy, 3.40.0: build.cmd downloads that version instead of copying whatever
+  NVDA has, and installer.cmd stops when it is missing. It works from a folder with Kannada letters or a comma too.
+- Tamil எ, ஒ, ற, ள and ழ were written as other letters in a BRF file, Telugu హ was left out, and some rarer letters of
+  Kannada, Telugu, Gujarati, Malayalam and Odia were missing. All are written and read back now.
+- Numbers: digits of Telugu, Tamil, Bengali, Gujarati and Odia have the number sign; 10.5, 1,000, 3:30, 1/2,
+  28/12/2026, ₹500 and ರೂ.500 are read back correctly, in English (India) and US English as well.
+- Abbreviations such as ಕೆ.ವಿ., the avagraha (सोऽपि), a question mark after a visarga and a danda standing alone are
+  read back correctly.
+- The numbers of numbered lists in Word and HTML files, and epub files with a space in a name, are no longer lost.
+- Brackets, marks and digits typed together with Kannada text in a braille view are written in the braille of the language.
+
 ## 2.5.0
 
 - The setup is made with NSIS (installer\BrfEditor.nsi) instead of Inno Setup. It installs for you only or

@@ -174,6 +174,33 @@ class TranslationTests(unittest.TestCase):
         tr.to_cells("ಬೆಲೆ \U0001F600")
         self.assertIn("\U0001F600", tr.left_out_message())
 
+    def test_letters_the_liblouis_tables_lack(self):
+        for key, text, cells in (("ta", "தமிழ்", "⠞⠍⠊⠷⠈"), ("ta", "எள் ஒன்று", None), ("te", "మహా", "⠍⠓⠜"),
+                                 ("kn", "ಕೢಪ್ತ", None), ("gu", "ઑફિસ", None)):
+            with self.subTest(key=key, text=text):
+                tr = Translator(key)
+                self.assertEqual(tr.to_text(tr.to_cells(text)), text)
+                self.assertTrue(all(ord(c) <= 0x283F for c in tr.to_cells(text)), "six dots only")
+                self.assertEqual(tr.left_out, set())
+                if cells:
+                    self.assertEqual(tr.to_cells(text), cells)
+
+    def test_numbers(self):
+        for key in ("kn", "hi", "ta", "bn", "or", "en-in", "en-us1", "en-ueb1", "en-ueb2"):
+            tr = Translator(key)
+            for text in ("10.5", "1,000", "10-20", "3:30", "28/12/2026", "(10.5)"):
+                with self.subTest(key=key, text=text):
+                    self.assertEqual(tr.to_text(tr.to_cells(text)), text)
+        for key, own in (("bn", "২০২৬"), ("te", "౨౦౨౬"), ("kn", "೨೦೨೬"), ("hi", "२०२६")):
+            self.assertEqual(Translator(key).to_cells(own), "⠼⠃⠚⠃⠋", key)
+        for key, text in (("kn", "ಕೆ.ವಿ. ರಾಮ"), ("kn", "ರೂ.500"), ("kn", "₹500"), ("kn", "ಸೋಽಪಿ"), ("en-in", "No.5")):
+            self.assertEqual(Translator(key).to_text(Translator(key).to_cells(text)), text)
+
+    def test_joiners_have_no_braille(self):
+        tr = Translator("kn")
+        self.assertEqual(tr.to_cells("ರಾಜ್\u200cಕುಮಾರ್"), tr.to_cells("ರಾಜ್ಕುಮಾರ್"))
+        self.assertEqual(tr.left_out_message(), "")
+
     def test_letters_with_nukta_typed_in_two_parts(self):
         tr = Translator("bn")
         two = "\u09a1\u09bc"          # ড + nukta
@@ -183,6 +210,149 @@ class TranslationTests(unittest.TestCase):
         tr = Translator("kn")
         text = "ಕನ್ನಡ ಭಾಷೆ ಸುಂದರವಾಗಿದೆ. " * 300
         self.assertEqual(tr.to_text(tr.to_cells(text)), text.strip())
+
+
+@needs_louis
+class SignTests(unittest.TestCase):
+    """The dots of brackets, quotes and percent that the user gave, the same in every language."""
+    DOTS = [("(", "2356"), (")", "2356"), ("{", "56 2356"), ("}", "2356 23"), ("[", "6 2356"), ("]", "2356 3"),
+            ("\u2018", "236"), ("\u2019", "356"), ("\u201c", "6 236"), ("\u201d", "356 3"), ("%", "56 23")]
+    WORDS = {"kn": ("ಕನ್ನಡ", "ರಾಮಃ", "ಕಾವ್ಯಂ"), "sa": ("वनम्", "रामः", "फलं"), "hi": ("हिन्दी", "दुःख", "में"),
+             "mr": ("मराठी", "दुःख", "में"), "ne": ("नेपाल", "दुःख", "में"), "te": ("తెలుగు", "రామః", "హంస"),
+             "ta": ("தமிழ்", "எள்", "ஒன்று"), "ml": ("മലയാളം", "ദുഃഖം", "കല"), "bn": ("বাংলা", "দুঃখ", "কলা"),
+             "gu": ("ગુજરાતી", "દુઃખ", "કલા"), "pa": ("ਪੰਜਾਬੀ", "ਕਮਲ", "ਘਰ"), "or": ("ଭାଷା", "ଦୁଃଖ", "ଘର")}
+    ENGLISH = ("child", "the", "was", "bigger", "his", "were", "Hello", "NASA")
+
+    @staticmethod
+    def cells(dots):
+        return "".join(chr(0x2800 + brl.dots_to_mask(d)) for d in dots.split())
+
+    def test_dots_in_every_language(self):
+        for lang in LANGUAGES:
+            tr = Translator(lang.key)
+            w = self.WORDS.get(lang.key, self.ENGLISH)[0]
+            plain = tr.to_cells(w)
+            for sign, dots in self.DOTS:
+                with self.subTest(lang=lang.key, sign=sign):
+                    text = "50%" if sign == "%" else w + sign if sign in ")}]\u2019\u201d" else sign + w
+                    got = tr.to_cells(text)
+                    want = self.cells(dots)
+                    if sign == "%":
+                        self.assertEqual(got, "⠼⠑⠚" + want)
+                    elif sign in ")}]\u2019\u201d":
+                        self.assertTrue(got.endswith(want), got)
+                    else:
+                        self.assertTrue(got.startswith(want), got)
+                    self.assertEqual(tr.to_cells(sign), want)           # alone
+                    if lang.key != "en-us2" and lang.key != "en-ueb2":
+                        self.assertEqual(got.replace(want, ""), "⠼⠑⠚" if sign == "%" else plain)
+
+    def test_straight_quotes_by_their_place(self):
+        tr = Translator("kn")
+        for straight, curly in (("\"ಅ\" ಎಂದ", "“ಅ” ಎಂದ"), ("'ಅ' ಎಂದ", "‘ಅ’ ಎಂದ"), ("(\"ಅ\")", "(“ಅ”)"),
+                                ("\"ಅ 'ಬ' ಕ\"", "“ಅ ‘ಬ’ ಕ”"), ("\"'ಅ'\"", "“‘ಅ’”"), ("\"ಅ.\" \"ಬ?\"", "“ಅ.” “ಬ?”"),
+                                ("ಅ-\"ಬ\"", "ಅ-“ಬ”")):
+            self.assertEqual(tr.to_cells(straight), tr.to_cells(curly), straight)
+        en = Translator("en-in")
+        self.assertEqual(en.to_cells("don't"), "⠙⠕⠝⠄⠞")
+        self.assertEqual(en.to_cells("don’t"), "⠙⠕⠝⠄⠞")
+        for text in ("don't", "'tis", "boys' books", "it's 'good'", "5' long"):
+            for key in ("en-in", "en-ueb1", "en-ueb2", "en-us1", "en-us2"):
+                self.assertEqual(Translator(key).to_text(Translator(key).to_cells(text)), text, key)
+
+    def test_read_back_everywhere(self):
+        pairs = ["()", "[]", "{}", "''", '""']
+        shapes = ["{o}{w}{c}", "{o}{w} {v}{c}", "{v} {o}{w}{c} {v}", "{v} {o}{w}{c}, {v}", "{v} {o}{w}{c}. {v}",
+                  "{v} {o}{w}?{c}", "{v} {o}{w}{c}?", "{v} {o}{w}{c}; {v}", "{v} {o}{w}{c}: {v}", "{v} {o}{w}{c}!",
+                  "{v} {o}5{c} {w}", "{o}10.5{c}", "{o}{w} 25{c}", "{v}-{o}{w}{c}", "{o}{w}-{v}{c}",
+                  "{w} {o}{w}, {v}{c} {w} {o}{v}{c}", "{o}{w}"]
+        more = ["50% {w}", "{w} (50%)", "{w} 50 %", "({w} [{v}] {w})", "[({w})]", "({w} ({v}) {w})", '"({w})"', '("{w}")',
+                "{{[({w})]}}", "\"{w} '{v}'\"", "'{w} \"{v}\" {w}'", "{w} (5), (6) {v}", "{w} [5]", "{w} {{5}}"]
+        for lang in LANGUAGES:
+            tr = Translator(lang.key)
+            words = self.WORDS.get(lang.key, self.ENGLISH)
+            for w in words:
+                v = words[0]
+                texts = [s.format(o=o, c=c, w=w, v=v) for o, c in pairs for s in shapes] + [
+                    s.format(w=w, v=v) for s in more]
+                for text in texts:
+                    got = tr.to_text(tr.to_cells(text)).replace("।", ".")
+                    if got != text:
+                        self.fail(f"{lang.key}: {text!r} came back as {got!r}")
+
+    def test_signs_next_to_letters_with_the_same_cells(self):
+        for key, text in (("kn", "ಕಾವ್ಯಂ (ಅ)"), ("kn", "ಕಾವ್ಯಂ; ರಾಮಃ (ಅ); ಬ"), ("kn", "ಕಾವ್ಯಂ(ಅ)"), ("kn", "ರಾಮಃ(ಅ)"),
+                          ("kn", "ಕಾಲ[ಅ]"), ("kn", "ಅಂ; ಆಂ"), ("sa", "रामः? वनं;"), ("en-ueb2", "bigger egg friend(s) (s)he were"),
+                          ("en-ueb1", "a = b (c) + 1")):
+            tr = Translator(key)
+            self.assertEqual(tr.to_text(tr.to_cells(text)), text)
+
+    def test_standard_ueb_files_still_read(self):
+        tr = Translator("en-ueb2")
+        self.assertEqual(tr.to_text("⠐⠣⠮⠐⠜⠀⠨⠣⠁⠨⠜⠀⠼⠑⠚⠨⠴"), "(the) [a] 50%")
+
+    def test_name_of_the_sign_at_the_cursor(self):
+        tr = Translator("kn")
+        cells = tr.to_cells("[ಕ],")
+        self.assertEqual([tr.letter_at(cells, i) for i in range(len(cells))],
+                         ["left square bracket"] * 2 + ["ಕ"] + ["right square bracket"] * 2 + ["comma"])
+
+    def test_private_characters_never_show(self):
+        for lang in LANGUAGES:
+            tr = Translator(lang.key)
+            text = "(a) [b] {c} ‘d’ “e” 5% । ॥ f. g? (h), 'i'"
+            cells = tr.to_cells(text)
+            self.assertTrue(all(0x2800 <= ord(c) <= 0x283F for c in cells), (lang.key, cells))
+            self.assertFalse(any(0xF500 <= ord(c) <= 0xF5FF or 0x2840 <= ord(c) <= 0x28FF for c in tr.to_text(cells)), lang.key)
+
+
+@needs_louis
+class DandaTests(unittest.TestCase):
+    def test_space_before_the_danda(self):
+        text = "रामः वनं गच्छति । सः ॥ 1 ॥"
+        keep, skip = Translator("sa"), Translator("sa", skip_danda_space=True)
+        self.assertEqual(keep.to_text(keep.to_cells(text)), text)
+        self.assertEqual(skip.to_cells(text), keep.to_cells("रामः वनं गच्छति। सः॥ 1॥"))
+        self.assertEqual(skip.to_text(skip.to_cells(text)), "रामः वनं गच्छति। सः॥ 1॥")
+        self.assertEqual(skip.to_cells("सः ."), keep.to_cells("सः।"))
+        self.assertEqual(skip.to_cells("इति ... च"), keep.to_cells("इति ... च"))
+        for key in ("kn", "te", "hi", "bn", "or", "mr", "en-in"):
+            tr = Translator(key, skip_danda_space=True)
+            w = SignTests.WORDS.get(key, ("Rama",))[0]
+            self.assertEqual(tr.to_cells(w + " ।"), tr.to_cells(w) + "⠲", key)
+            self.assertEqual(Translator(key).to_cells(w + " ।"), tr.to_cells(w) + "⠀⠲", key)
+
+    def test_sanskrit_in_kannada_script(self):
+        tr = Translator("kn")
+        text = "ರಾಮಃ ವನಂ ಗಚ್ಛತಿ । ಸಃ ॥"
+        self.assertEqual(tr.to_text(tr.to_cells(text)), text)
+
+    def test_which_stops_are_dandas(self):
+        for text, want in (("राम... X", "राम... X"), ("1. राम.", "1. राम।"), ("(राम).", "(राम)।"), ("Mr. X.", "Mr. X."),
+                           ("10.5", "10.5"), ("राम .", "राम ।"), ("5..", "5॥")):
+            self.assertEqual(indic.dandas(text), want)
+
+
+class LouisPathTests(unittest.TestCase):
+    @needs_louis
+    def test_program_folder_with_other_letters_or_a_comma(self):
+        import shutil
+        import subprocess
+        folder = Path(tempfile.mkdtemp()) / "ಕೃಷ್ಣ, test"
+        shutil.copytree(ROOT / "brfeditor", folder / "brfeditor", ignore=shutil.ignore_patterns("__pycache__"))
+        louis = folder / "data" / "liblouis"
+        louis.mkdir(parents=True)
+        shutil.copy2(lou.library_path(), louis / ("liblouis.dll" if sys.platform == "win32" else "liblouis.so"))
+        shutil.copytree(lou.tables_dir(), louis / "tables")
+        code = ("import sys; sys.path.insert(0, '.')\n"
+                "from brfeditor import lou\nfrom brfeditor.translator import Translator\n"
+                "for k, t in (('kn', '\\u0c95 (\\u0c96)'), ('ta', '\\u0ba4\\u0bae\\u0bbf\\u0bb4\\u0bcd'), ('en-ueb2', '(child)')):\n"
+                "    tr = Translator(k)\n    assert tr.to_text(tr.to_cells(t)) == t\n"
+                "print(ascii(str(lou.library_path())))")
+        env = dict(os.environ, PYTHONPATH="", BRFEDITOR_LIBLOUIS="", BRFEDITOR_HOME=str(folder / "home"))
+        r = subprocess.run([sys.executable, "-c", code], cwd=folder, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(ascii("ಕೃಷ್ಣ")[1:-1], r.stdout)       # its own copy, not another one on this computer
 
 
 class LayoutTests(unittest.TestCase):
@@ -196,7 +366,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_lines_fit_and_pages_are_full_size(self):
         blocks = [documents.Block("para", "word " * 400)]
-        d = self.doc(blocks)
+        d = self.doc(blocks, page_numbers="bottom")
         self.assertGreater(len(d.pages), 1)
         for p in d.pages:
             self.assertEqual(len(p), 25)
@@ -204,26 +374,29 @@ class LayoutTests(unittest.TestCase):
                 self.assertLessEqual(len(line), 40)
 
     def test_page_numbers_bottom_right(self):
-        d = self.doc([documents.Block("para", "word " * 400)])
+        d = self.doc([documents.Block("para", "word " * 400)], page_numbers="bottom")
         for i, p in enumerate(d.pages, 1):
             self.assertTrue(p[-1].endswith(brl.ascii_to_unicode(brl.number_to_ascii(i))), p[-1])
             self.assertEqual(len(p[-1]), 40)
 
     def test_number_line_keeps_three_blank_cells(self):
-        d = self.doc([documents.Block("para", "abcdefghij " * 200)])
+        d = self.doc([documents.Block("para", "abcdefghij " * 200)], page_numbers="bottom")
         last = d.pages[0][-1]
         num = brl.ascii_to_unicode(brl.number_to_ascii(1))
         body = last[: -len(num)]
         self.assertTrue(body.endswith(BLANK * 3) or not body.strip(BLANK))
 
     def test_top_numbers_and_no_numbers(self):
-        d = self.doc([documents.Block("para", "word " * 400)], page_numbers="top")
+        d = self.doc([documents.Block("para", "word " * 400)])          # top right is the default
+        self.assertTrue(d.pages[0][0].endswith(brl.ascii_to_unicode("#a")))
+        self.assertEqual(len(d.pages[0][0]), 40)
         self.assertTrue(d.pages[1][0].endswith(brl.ascii_to_unicode("#b")))
         d = self.doc([documents.Block("para", "word " * 400)], page_numbers="none")
         self.assertNotIn("⠼", "".join(d.pages[0]))
 
     def test_other_sizes(self):
-        d = self.doc([documents.Block("para", "word " * 300)], cells_per_line=32, lines_per_page=20)
+        d = self.doc([documents.Block("para", "word " * 300)], cells_per_line=32, lines_per_page=20,
+                     page_numbers="bottom")
         for p in d.pages:
             self.assertEqual(len(p), 20)
             self.assertTrue(all(len(l) <= 32 for l in p))
@@ -239,12 +412,25 @@ class LayoutTests(unittest.TestCase):
         lines = brf.wrap_cells("⠁" * 95, 40)
         self.assertEqual([len(l) for l in lines], [40, 40, 15])
 
+    def test_enter_is_a_new_line_at_the_margin(self):
+        blocks = documents.text_to_blocks("one two\nthree\n\nfour\nfive", "enter", False)
+        self.assertEqual([(b.kind, b.text) for b in blocks],
+                         [("para", "one two"), ("line", "three"), ("para", "four"), ("line", "five")])
+        d = self.doc(blocks, page_numbers="none")
+        self.assertEqual([len(l) - len(l.lstrip(BLANK)) for l in d.pages[0]], [2, 0, 2, 0])
+        self.assertEqual(self.doc(blocks, page_numbers="none", blank_line_between_paragraphs=True).pages[0][2], "")
+        d = self.doc(blocks)                                 # the page number shows how long a line can be
+        self.assertEqual([(b.kind, b.text) for b in brf.paragraphs(d)],
+                         [("para", self.fake("one two")), ("line", self.fake("three")),
+                          ("para", self.fake("four")), ("line", self.fake("five"))])
+        self.assertEqual(brf.reflow(d, PAGE_DEFAULTS).pages, d.pages)
+
     def test_page_break_block(self):
         d = self.doc([documents.Block("para", "a"), documents.Block("page"), documents.Block("para", "b")])
         self.assertEqual(len(d.pages), 2)
 
     def test_brf_file_format(self):
-        d = self.doc([documents.Block("para", "word " * 300)])
+        d = self.doc([documents.Block("para", "word " * 300)], page_numbers="bottom")
         text = brf.to_brf_text(d)
         self.assertIn("\r\n", text)
         self.assertTrue(text.endswith("\f"))
@@ -307,6 +493,16 @@ class BrfFileTests(unittest.TestCase):
         self.assertEqual(brf.to_cells("a ಕಮಲ ಹೂ b", lambda t: "⠿" * len(t.split())), "⠁⠀⠿⠿⠀⠃")
         self.assertTrue(brf.has_text_to_translate("ಕ"))
         self.assertFalse(brf.has_text_to_translate(",hello ⠁"))
+
+    @needs_louis
+    def test_marks_typed_with_text_of_the_language(self):
+        tr = Translator("kn")
+        for text in ("(ಕನ್ನಡ), ಭಾಷೆ!", "ಕನ್ನಡ 50% (2026) - ಭಾಷೆ", "\"ಕನ್ನಡ\" ಎಂದ."):
+            self.assertEqual(brf.to_cells(text, tr.to_cells), tr.to_cells(text), text)
+        self.assertEqual(brf.to_cells("  ಕನ್ನಡ,", tr.to_cells), "⠀⠀" + tr.to_cells("ಕನ್ನಡ,"))
+        # words of Braille ASCII on the same line stay as they are
+        self.assertEqual(brf.to_cells("k@nn$ (ಭಾಷೆ) #ab", tr.to_cells),
+                         brl.ascii_to_unicode("k@nn$") + "⠀" + tr.to_cells("(ಭಾಷೆ)") + "⠀⠼⠁⠃")
 
     def test_brf_never_holds_other_characters(self):
         d = brf.BrfDocument([["⠁ಕ⠃", "x\ty"]])
@@ -378,7 +574,8 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(b[3].level, 1)
 
     def test_plain_text_paragraph_modes(self):
-        self.assertEqual(len(documents.text_to_blocks("a\nb\n\nc", "line", False)), 3)
+        self.assertEqual([x.kind for x in documents.text_to_blocks("a\nb\n\nc", "line", False)], ["para"] * 3)
+        self.assertEqual([x.kind for x in documents.text_to_blocks("a\nb\n\nc", "enter", False)], ["para", "line", "para"])
         self.assertEqual([x.text for x in documents.text_to_blocks("a\nb\n\nc", "blank", False)], ["a b", "c"])
 
     def test_text_encodings(self):
@@ -412,6 +609,36 @@ class DocumentTests(unittest.TestCase):
         self.assertIn("ಮೊದಲ {ಪ್ಯಾರಾ}", text)
         self.assertIn("\f", text)
         self.assertIn("😀", text)
+
+    def test_line_breaks_and_numbers_of_every_format(self):
+        blocks = [documents.Block("para", "one"), documents.Block("line", "two"), documents.Block("para", "three")]
+        for mode in ("line", "enter"):
+            text = documents.blocks_to_text(blocks, mode)
+            self.assertEqual(documents.text_to_blocks(text, mode), blocks)
+            for ext in (".docx", ".rtf"):
+                p = self.tmp / (mode + ext)
+                documents.save_document(p, text, mode)
+                self.assertEqual(documents.open_document(p), blocks, p.name)
+        b = documents.html_to_blocks("<p>one<br>two</p><p>three</p><ol><li><p>a</p></li><li>b<ul><li>c</li></ul></li><li>d</li></ol>")
+        self.assertEqual([(x.kind, x.text) for x in b],
+                         [("para", "one"), ("line", "two"), ("para", "three"), ("item", "1. a"), ("item", "2. b"),
+                          ("item", "c"), ("item", "3. d")])
+        # a numbered line keeps its number
+        self.assertEqual([(x.kind, x.text) for x in documents.text_to_blocks("1. ಒಂದು\n- ಎರಡು")],
+                         [("item", "1. ಒಂದು"), ("item", "ಎರಡು")])
+        self.assertEqual(documents.rtf_to_text(r"{\rtf1 \lquote a\rquote  \ldblquote b\rdblquote}").strip(), "‘a’ “b”")
+
+    def test_numbers_of_word_lists(self):
+        import docx
+        d = docx.Document()
+        for text, style in (("a", "List Number"), ("b", "List Number"), ("c", "List Bullet")):
+            d.add_paragraph(text, style=style)
+        p = d.add_paragraph("text")
+        p.add_run().add_break(docx.enum.text.WD_BREAK.PAGE)
+        p.add_run("after")
+        d.save(self.tmp / "n.docx")
+        got = [(x.kind, x.text) for x in documents.open_document(self.tmp / "n.docx")]
+        self.assertEqual(got[2:], [("item", "c"), ("para", "text"), ("page", ""), ("para", "after")])
 
     def test_html(self):
         b = documents.html_to_blocks("<html><head><title>x</title><style>p{}</style></head><body><h2>H</h2>"
@@ -542,6 +769,7 @@ class SettingsTests(unittest.TestCase):
             p = Path(tmp) / "s.json"
             s = Settings(p)
             self.assertEqual(s.page()["cells_per_line"], 40)
+            self.assertEqual(s.page()["page_numbers"], "top")
             s["page"]["cells_per_line"] = 32
             s.save()
             self.assertEqual(Settings(p).page()["cells_per_line"], 32)
@@ -549,8 +777,19 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(Settings(p).page()["cells_per_line"], 40)
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_settings_of_an_older_version(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "s.json"
+            p.write_text(json.dumps({"page": {"page_numbers": "bottom", "cells_per_line": 32}, "text_paragraphs": "line"}))
+            s = Settings(p)
+            self.assertEqual((s.page()["page_numbers"], s.page()["cells_per_line"], s["text_paragraphs"]), ("top", 32, "enter"))
+            s["page"]["page_numbers"] = "bottom"            # chosen now: it stays
+            s.save()
+            self.assertEqual(Settings(p).page()["page_numbers"], "bottom")
+            p.write_text(json.dumps({"page": {"page_numbers": "none"}, "text_paragraphs": "blank"}))
+            s = Settings(p)
+            self.assertEqual((s.page()["page_numbers"], s["text_paragraphs"]), ("none", "blank"))
 
 
 class InstallerScriptTests(unittest.TestCase):
@@ -563,3 +802,7 @@ class InstallerScriptTests(unittest.TestCase):
         for doc in ("user-guide.html", "user-guide-kn.html"):
             self.assertIn(doc, nsi)
         self.assertIn("WriteUninstaller", nsi)
+
+
+if __name__ == "__main__":
+    unittest.main()
