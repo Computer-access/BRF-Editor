@@ -225,6 +225,69 @@ class WindowTests(unittest.TestCase):
             t.modified = False
             self.frame.close_tab(t)
 
+    def test_enter_and_signs_in_every_way_in(self):
+        from brfeditor.gui.tabs import BrfTab, UnicodeTab
+        from brfeditor.translator import Translator
+        text = "ಮೊದಲ ಸಾಲು (ಅ)\nಎರಡನೆಯ ಸಾಲು\n\nಹೊಸ ಪ್ಯಾರಾ 50%"
+        tr = Translator("kn")
+        want = [tr.to_cells(t) for t in ("ಮೊದಲ ಸಾಲು (ಅ)", "ಎರಡನೆಯ ಸಾಲು", "ಹೊಸ ಪ್ಯಾರಾ 50%")]
+        blank = brf.BLANK
+        # typed, opened from .txt, and inserted into a BRF file: Enter gives a new line, not a paragraph
+        tab = self.frame.new_tab(UnicodeTab)
+        tab.set_language("kn")
+        tab.text.WriteText(text)
+        p = self.tmp / "lines.txt"
+        p.write_text(text, encoding="utf-8")
+        self.assertTrue(self.frame.open_path(p))
+        opened = self.frame.tab
+        opened.set_language("kn")
+        for t in (tab, opened):
+            t.page = dict(t.page, page_numbers="none")
+            self.assertEqual(t.to_braille().pages, [[blank * 2 + want[0], want[1], blank * 2 + want[2]]])
+        b = self.frame.new_tab(BrfTab)
+        b.set_language("kn")
+        self.assertEqual(b.braille_for_text(text), [want[0], want[1], blank * 2 + want[2]])
+        # a Word document: Enter is a paragraph, Shift+Enter a new line; and it is the same after saving here
+        for ext in (".docx", ".rtf"):
+            p = self.tmp / ("lines" + ext)
+            documents.save_document(p, text, "enter")
+            self.assertTrue(self.frame.open_path(p))
+            word = self.frame.tab
+            word.set_language("kn")
+            word.page = dict(word.page, page_numbers="none")
+            pages = word.to_braille().pages
+            self.assertEqual(pages, [[blank * 2 + want[0], want[1], blank * 2 + want[2]]], ext)
+            word.save(p)
+            self.assertEqual([x.kind for x in documents.open_document(p)], ["para", "line", "para"], ext)
+        # and back into text
+        self.frame.book.SetSelection(self.frame.tabs().index(opened))
+        opened.page = self.frame.settings.page()
+        self.frame.on_braille_preview(None)
+        self.assertTrue(self.frame.tab.doc.pages[0][0].endswith(brf.brl.ascii_to_unicode("#a")))     # number at the top right
+        self.frame.on_back_translate(None)
+        self.assertEqual(self.frame.tab.text.GetValue().strip(), text)
+        for t in list(self.frame.tabs())[1:]:
+            t.modified = False
+            self.frame.close_tab(t)
+
+    def test_danda_setting_reaches_the_braille(self):
+        from brfeditor.gui import dialogs
+        from brfeditor.gui.tabs import UnicodeTab
+        tab = self.frame.new_tab(UnicodeTab)
+        tab.set_language("sa")
+        tab.text.WriteText("रामः वनं गच्छति ।")
+        for skip in (True, False):
+            d = dialogs.SettingsDialog(self.frame, self.frame.settings, False)
+            d.skip_danda.SetValue(skip)
+            d.apply()
+            d.Destroy()
+            for t in self.frame.tabs():
+                t._translator = None                # as Settings does
+            line = [l for l in tab.to_braille().pages[0] if l.strip(brf.BLANK)][-1]
+            self.assertEqual(line.endswith(brf.BLANK + "⠲"), not skip, line)
+        tab.modified = False
+        self.frame.close_tab(tab)
+
     def test_open_documents(self):
         p = self.tmp / "doc.docx"
         documents.save_document(p, "# ಶೀರ್ಷಿಕೆ\nಪಠ್ಯ")

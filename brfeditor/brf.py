@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import html
+import logging
 import os
 import re
 import uuid
@@ -21,6 +22,7 @@ from .config import APP_NAME, PAGE_DEFAULTS
 from .documents import Block
 
 BLANK = brl.BLANK
+log = logging.getLogger(__name__)
 
 EXPORT_FORMATS = [
     # key, label, extension
@@ -108,11 +110,53 @@ def looks_like_braille(text: str) -> bool:
     return sum(1 for c in sample if brl.is_unicode_braille(c)) > len(sample) / 2
 
 
+def _typed_text(line: str) -> list[tuple[bool, str]]:
+    """A typed line in parts: (text of the language, part).  The brackets, marks and digits that belong to the
+    text are read with it and not as Braille ASCII: the words that hold a letter of the language go whole, and
+    the line goes whole when it has no word of Braille ASCII letters or of braille cells."""
+    words = re.split(r"([ \t]+)", line)
+
+    def is_text(w):
+        return has_text_to_translate(w) and not re.search(r"[A-Za-z`@$\u2800-\u28ff]", w)
+
+    def is_neutral(w):                       # 50% - 2026
+        return not re.search(r"[A-Za-z\u2800-\u28ff]", w) and not has_text_to_translate(w)
+
+    whole = all(is_text(w) or is_neutral(w) for w in words)
+    parts: list[tuple[bool, str]] = []
+    for w in words:
+        text = is_text(w) or whole and bool(w.strip())
+        if parts and (parts[-1][0] == text or not w.strip()):
+            parts[-1] = (parts[-1][0], parts[-1][1] + w)
+        else:
+            parts.append((text, w))
+    return parts
+
+
 def to_cells(line: str, translate=None) -> str:
     """A line typed or read in a braille view -> Unicode braille.  Braille ASCII and Unicode
     braille stay as they are and a tab is a blank cell.  Text of another script (Kannada typed on
     a Kannada keyboard, for example) is translated into braille with translate(text) when it is
     given, otherwise it becomes blank cells, so nothing that is not braille gets into a BRF file."""
+    if translate is not None and has_text_to_translate(line):
+        out = []
+        for is_text, part in _typed_text(line):
+            cells = None
+            if is_text:
+                core = part.strip(" \t")
+                try:
+                    cells = translate(core)
+                except Exception:                       # liblouis missing or the table failed
+                    log.exception("typed text was not translated")
+                if cells:
+                    lead = len(part) - len(part.lstrip(" \t"))
+                    cells = BLANK * lead + cells + BLANK * (len(part) - lead - len(core))
+            out.append(cells or _to_cells(part, translate))
+        return "".join(out)
+    return _to_cells(line, translate)
+
+
+def _to_cells(line: str, translate=None) -> str:
     out: list[str] = []
     run: list[str] = []
 
@@ -464,7 +508,7 @@ def paragraphs(doc: BrfDocument) -> list[Block]:
                 if without != line and not without.strip(BLANK):
                     continue                           # a line with only the page number
                 if without != line:
-                    full = len(without.rstrip(BLANK)) + 1        # the number took the rest: nothing to conclude
+                    full -= len(line[len(without):].lstrip(BLANK)) + 3        # the number and the blanks before it
                 line = without
             stripped = line.strip(BLANK)
             if not stripped:

@@ -179,7 +179,15 @@ def read(cells: str, style: str) -> Reading:
             at = b
         out.append(word[at:])
         start += len(word) + 1
-    return Reading("".join(out), signs)
+    text = "".join(out)
+    if style == "contracted":
+        text = _LONE_LETTER.sub("\\1⠰\\2", text)
+    return Reading(text, signs)
+
+
+# friend(s): a letter alone in brackets that are joined to a word is the letter, not the word it stands for (so)
+_LONE_LETTER = re.compile("(?<=[^⠀⠤])([" + _PRIVATE_CELL["("] + _PRIVATE_CELL["["] + "])([⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵][" + _PRIVATE_CELL[")"]
+                          + _PRIVATE_CELL["]"] + "])")
 
 
 _SIGN_CELLS = P + Q_OPEN + Q_CLOSE + D56 + D3 + "⠈⠲"
