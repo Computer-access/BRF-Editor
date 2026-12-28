@@ -251,6 +251,19 @@ class WindowTests(unittest.TestCase):
             d.Destroy()
 
 
+@unittest.skipUnless(CAN_RUN and (os.environ.get("GITHUB_ACTIONS") or os.environ.get("MENU_TESTS")),
+                     "presses real keys: set MENU_TESTS=1 to run it, and touch nothing meanwhile")
+class ContextMenuTests(unittest.TestCase):
+    def test_menus_of_the_applications_key(self):
+        """Every menu, opened with real keys and clicks, in a program of its own: tests/context_menu_check.py."""
+        import subprocess
+        done = subprocess.run([sys.executable, "-u", str(Path(__file__).with_name("context_menu_check.py"))],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              env=dict(os.environ, PYTHONIOENCODING="utf-8"), timeout=300)
+        print(done.stdout.encode("ascii", "replace").decode())
+        self.assertIn("ALL OK", done.stdout, (done.stdout[-5000:] + done.stderr[-2000:]).encode("ascii", "replace").decode())
+
+
 if __name__ == "__main__":
     unittest.main()
 
