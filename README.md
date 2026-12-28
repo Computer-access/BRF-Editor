@@ -1,7 +1,7 @@
 # BRF Editor
 
 An accessible braille (BRF) reader, editor and converter for Windows, made for blind users who work with
-NVDA or another screen reader. It translates with [liblouis](https://liblouis.io), the translator NVDA uses.
+NVDA or another screen reader. It translates with its own copy of [liblouis](https://liblouis.io), the translator NVDA uses too.
 
 ಅಂಧ ಬಳಕೆದಾರರಿಗಾಗಿ ಬ್ರೈಲ್ (BRF) ಕಡತಗಳನ್ನು ಓದುವ, ತಿದ್ದುವ ಮತ್ತು ಪರಿವರ್ತಿಸುವ ಪ್ರೋಗ್ರಾಂ. NVDA ಬಳಸುವ liblouis ನಿಂದ ಅನುವಾದ.
 
@@ -30,7 +30,7 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
 - **Emboss** straight to a braille embosser installed in Windows (Ctrl+P).
 - **Check the braille**: pages, lines, cells and layout problems (Ctrl+Shift+F).
 - **Edit BRF files** with page setup: cells per line, lines per page, page numbers, indents, headings,
-  upper or lower case. The output follows BANA layout (40 x 25, page number at the bottom right, CR LF,
+  upper or lower case. The output follows BANA layout (40 x 25, page number at the top right, CR LF,
   form feed after each page), which Duxbury and embossers read.
 - **Six-key braille input** from the keyboard (F D S J K L). In a Unicode document the braille you type
   becomes Unicode text of the chosen language, word by word.
@@ -40,7 +40,8 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
   Punjabi, Odia, English UEB grades 1 and 2, English US grades 1 and 2, and any other liblouis table.
   Indic back-translation is corrected for vowel signs, the inherent vowel, a vowel at the start of a word,
   letters swallowed by symbol rules, visarga, decimals, danda and nukta. Tamil gets the punctuation,
-  digits and Latin letters its liblouis table lacks. Characters no table knows are left out with a warning.
+  digits and Latin letters its liblouis table lacks. Brackets, quotation marks and % have the same dots in
+  every language; `SYMBOLS` in `brfeditor/symbols.py` is the one place to change or add one. Characters no table knows are left out with a warning.
 - **Batch conversion** of many documents or a whole folder from the Explorer context menu or Send To,
   with the language, format, page settings and output folder chosen once in Settings.
 - **Menus**: File, Edit, View, Braille, Tools and Help, all with keyboard shortcuts.
@@ -51,7 +52,7 @@ NVDA or another screen reader. It translates with [liblouis](https://liblouis.io
 
 | File | What it does |
 | --- | --- |
-| `build.cmd` | Finds 64-bit Python, makes `.venv`, installs `requirements.txt`, puts liblouis in `data\liblouis` (from NVDA if it is 64-bit, otherwise the liblouis 3.40.0 release, checked with SHA-256). |
+| `build.cmd` | Finds 64-bit Python, makes `.venv`, installs `requirements.txt`, downloads the liblouis 3.40.0 release (checked with SHA-256) into `data\liblouis`. Only when that fails is it copied from a 64-bit NVDA. |
 | `run.cmd` | Builds if needed and starts BRF Editor from the source. Files dropped on it are opened. |
 | `test.cmd` | Builds if needed and runs all tests. |
 | `installer.cmd` | Build, tests, `BrfEditor.exe` (PyInstaller) and `dist\BrfEditor-<version>-setup.exe` (NSIS 3, `installer\BrfEditor.nsi`). `installer.cmd notest` skips the tests. |

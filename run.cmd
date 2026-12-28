@@ -8,6 +8,7 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\pythonw.exe" goto :build
 fc /b requirements.txt .venv\requirements.stamp >nul 2>nul
 if errorlevel 1 goto :build
+if not exist "data\liblouis\version.txt" goto :build
 goto :run
 
 :build

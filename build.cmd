@@ -3,8 +3,8 @@ rem ======================================================================
 rem  BRF Editor - BUILD
 rem  1. finds Python 3 (64-bit)
 rem  2. creates the .venv virtual environment and installs requirements.txt
-rem  3. puts liblouis (braille translator) into data\liblouis:
-rem     copied from NVDA when NVDA is installed, otherwise downloaded
+rem  3. downloads liblouis (braille translator) into data\liblouis; only when that
+rem     fails, and there is none yet, it is copied from an installed 64-bit NVDA
 rem  Double-click it, or run it from a command prompt. run.cmd calls it when needed.
 rem ======================================================================
 setlocal EnableExtensions EnableDelayedExpansion
@@ -56,28 +56,21 @@ if errorlevel 1 (
 echo [ok] Python packages ready
 
 rem ---------- liblouis ----------
-if not exist "data\liblouis\liblouis.dll" (
-    for %%D in ("%ProgramW6432%\NVDA" "%ProgramFiles%\NVDA" "%LOCALAPPDATA%\Programs\NVDA") do (
-        if not exist "data\liblouis\liblouis.dll" if exist "%%~D\liblouis.dll" if exist "%%~D\louis\tables" (
-            echo [..] copying liblouis from %%~D
-            ".venv\Scripts\python.exe" -c "import struct,sys;d=open(sys.argv[1],'rb').read(4096);o=int.from_bytes(d[60:64],'little');sys.exit(0 if d[o+4:o+6]==b'\x64\x86' else 1)" "%%~D\liblouis.dll"
-            if errorlevel 1 (
-                echo [..] the liblouis of this NVDA is 32-bit; it cannot be used
-            ) else (
-                xcopy /e /i /q /y "%%~D\louis\tables" "data\liblouis\tables" >nul
-                copy /y "%%~D\liblouis.dll" "data\liblouis\" >nul
-            )
-        )
+rem BRF Editor has its own liblouis; get_liblouis.ps1 does nothing when data\liblouis already is that version.
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\get_liblouis.ps1 -IfNeeded
+if errorlevel 1 (
+    echo [WARNING] liblouis could not be downloaded.
+    if not exist "data\liblouis\liblouis.dll" call :from_nvda
+    if exist "data\liblouis\liblouis.dll" (
+        echo           Using the copy in data\liblouis; run build.cmd again when the internet works.
+        if not exist "data\liblouis\version.txt" echo other> "data\liblouis\version.txt"
     )
-)
-if not exist "data\liblouis\liblouis.dll" (
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\get_liblouis.ps1
 )
 if exist "data\liblouis\liblouis.dll" (
     echo [ok] liblouis in data\liblouis
 ) else (
-    echo [WARNING] liblouis was not found or downloaded. BRF files still open, but
-    echo           translation needs liblouis: install NVDA and run build.cmd again.
+    echo [WARNING] There is no liblouis. BRF files still open, but translation does not work:
+    echo           run build.cmd again when the internet works.
 )
 copy /y installer\liblouis-README.txt data\liblouis\README.txt >nul 2>nul
 
@@ -89,3 +82,18 @@ endlocal & exit /b 0
 echo ===== build FAILED =====
 if not "%BRF_NOPAUSE%"=="1" pause
 endlocal & exit /b 1
+
+:from_nvda
+for %%D in ("%ProgramW6432%\NVDA" "%ProgramFiles%\NVDA" "%LOCALAPPDATA%\Programs\NVDA") do (
+    if not exist "data\liblouis\liblouis.dll" if exist "%%~D\liblouis.dll" if exist "%%~D\louis\tables" (
+        echo [..] copying liblouis from %%~D
+        ".venv\Scripts\python.exe" -c "import struct,sys;d=open(sys.argv[1],'rb').read(4096);o=int.from_bytes(d[60:64],'little');sys.exit(0 if d[o+4:o+6]==b'\x64\x86' else 1)" "%%~D\liblouis.dll"
+        if errorlevel 1 (
+            echo [..] the liblouis of this NVDA is 32-bit; it cannot be used
+        ) else (
+            xcopy /e /i /q /y "%%~D\louis\tables" "data\liblouis\tables" >nul
+            copy /y "%%~D\liblouis.dll" "data\liblouis\" >nul
+        )
+    )
+)
+exit /b 0

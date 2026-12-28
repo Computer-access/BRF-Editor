@@ -10,5 +10,5 @@ Foundation, either version 2.1 of the License, or (at your option) any later ver
 Home page and source code: https://liblouis.io  -  https://github.com/liblouis/liblouis
 
 You may replace liblouis.dll and the tables folder with a newer 64-bit release of
-liblouis; BRF Editor loads them when it starts. Without this folder BRF Editor uses
-the liblouis of NVDA, when NVDA is installed.
+liblouis; BRF Editor loads them when it starts. NVDA is not needed: BRF Editor uses
+the liblouis in this folder also when NVDA, which has its own copy, is installed.
