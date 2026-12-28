@@ -234,7 +234,8 @@ class MainFrame(wx.Frame):
         if not tab:
             return []
         text, brf_file = tab.text, tab.kind == "brf"
-        edit, chosen = text.IsEditable(), text.HasSelection()
+        start, end = text.GetSelection()
+        edit, chosen = text.IsEditable(), start != end
         speak = [("Speak the &line in the language\tF5", lambda: self.on_speak_line(None)),
                  ("Speak the &word in the language\tF6", lambda: self.on_speak_word(None)),
                  ("Speak the &dots of the cell\tF7", lambda: self.on_speak_cell(None)),
