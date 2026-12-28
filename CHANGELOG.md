@@ -1,5 +1,13 @@
 # Changes
 
+## 2.6.0 (unreleased)
+
+- The Applications key, Shift+F10 and a right click open a menu of BRF Editor in the text: cut, copy and paste,
+  speak the line, word, dots or letter, the three views, insert text in braille, back-translate, show in braille,
+  export, six-key input, page break, find, go to page and where am I, each with its key. Before, there was only
+  the small menu of Windows (cut, copy, paste). The menu opens at the cursor.
+- The list of languages and the list of documents to convert have such a menu too.
+
 ## 2.5.0
 
 - The setup is made with NSIS (installer\BrfEditor.nsi) instead of Inno Setup. It installs for you only or

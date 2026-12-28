@@ -11,6 +11,7 @@ import wx
 from .. import brf, brl, documents, lou, speech
 from ..sixkey import ChordEngine, WordBuffer
 from ..translator import Translator
+from . import ctxmenu
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ class DocTab(wx.Panel):
         self.text.Bind(wx.EVT_KEY_DOWN, self.on_key_down)
         self.text.Bind(wx.EVT_KEY_UP, self.on_key_up)
         self.text.Bind(wx.EVT_CHAR, self.on_char)
+        ctxmenu.bind(self.text, frame.text_menu)
         self.text.Bind(wx.EVT_LEFT_UP, lambda e: (e.Skip(), wx.CallAfter(self.frame.update_status)))
         self._last_line = -1
 

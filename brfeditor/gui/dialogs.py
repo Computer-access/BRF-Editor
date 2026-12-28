@@ -10,6 +10,7 @@ import wx
 
 from .. import brf, documents, translator
 from ..config import APP_NAME, PAGE_DEFAULTS
+from . import ctxmenu
 
 PAGE_PRESETS = [
     ("40 cells x 25 lines (standard, 11 x 11.5 inch paper)", 40, 25),
@@ -152,6 +153,7 @@ class LanguageDialog(wx.Dialog):
         self.SetSizer(s)
         self.SetSize((520, 480))
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.EndModal(wx.ID_OK))
+        ctxmenu.bind(self.list, lambda: [("&Choose this language\tEnter", lambda: self.EndModal(wx.ID_OK))])
         self.list.SetFocus()
 
     def get(self) -> str:
@@ -331,6 +333,9 @@ class BatchDialog(wx.Dialog):
             b.Bind(wx.EVT_BUTTON, handler)
             row.Add(b, 0, wx.ALL, 4)
         s.Add(row)
+        ctxmenu.bind(self.list, lambda: [
+            ("Add &files...", lambda: self.on_add_files(None)), ("Add a f&older...", lambda: self.on_add_folder(None)),
+            ("&Remove selected", lambda: self.on_remove(None), len(self.list.GetSelections()) > 0)])
         bt = settings["batch"]
         self.language = _choice(self, s, "Braille &language:", translator.language_choices(),
                                 bt.get("language") or settings["language"])
