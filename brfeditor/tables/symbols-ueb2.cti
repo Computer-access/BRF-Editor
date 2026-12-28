@@ -1,0 +1,4 @@
+# For the UEB grade 2 table: the private characters of symbols.cti may stand before and after a word that
+# has a whole-word contraction, as ( and ) may: (child) is written with the sign for child.
+seqbeforechars \xF501\xF502\xF503\xF504\xF505\xF506\xF507\xF508\xF509\xF50A\xF50B\xF50C\xF50D\xF50E\xF50F
+seqafterchars \xF511\xF512\xF513\xF514\xF515\xF516\xF517\xF518\xF519\xF51A\xF51B\xF51C\xF51D\xF51E\xF51F\xF521\xF522\xF523\xF524

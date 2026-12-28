@@ -1,0 +1,4 @@
+# Letters that the Gujarati table of liblouis has no braille for; the cells are those the other Indian tables use.
+
+letter \x0A91 1346 candra o
+letter \x0AC9 1346 sign candra o

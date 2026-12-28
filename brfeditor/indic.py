@@ -233,20 +233,37 @@ def native_digits(text: str, script: str) -> str:
     return "".join(chr(base + DIGIT_ZERO + ord(c) - 48) if "0" <= c <= "9" else c for c in text)
 
 
+_STOPS = re.compile(r"(?<!\.)\.{1,2}(?![.\w])")
+
+
 def dandas(text: str) -> str:
-    """"।" for a full stop (and "॥" for two) that follows an Indian letter (the danda is used
-    by Devanagari, Odia and others; it is the same cell as the full stop)."""
-    out = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if ch == "." and out and _block(out[-1]):
-            if i + 1 < len(text) and text[i + 1] == ".":
-                out.append("\u0965")
-                i += 2
-                continue
-            out.append("\u0964")
-        else:
-            out.append(ch)
-        i += 1
+    """The danda (and the double danda for two) for a full stop, which has the same cell: after an Indian
+    letter, a bracket or a quotation mark, and where it stands alone with a space before it.  After a digit
+    or a Latin letter one stop stays a full stop (1. Mr.); three dots stay dots."""
+    def sign(m):
+        before = text[m.start() - 1] if m.start() else " "
+        double = len(m.group(0)) == 2
+        if before.isascii() and before.isalnum() and not (double and before.isdigit()):
+            return m.group(0)
+        return "\u0965" if double else "\u0964"
+    return _STOPS.sub(sign, text)
+
+
+def lone_dandas(text: str) -> str:
+    """In a script that normally has the full stop (Sanskrit written in Kannada): a stop alone after a space is
+    the danda, two stops are the double danda."""
+    text = re.sub(r"(?<!\.)\.\.(?!\.)", "\u0965", text)
+    return re.sub(r"(?<!\S)\.(?!\S)", "\u0964", text)
+
+
+def avagrahas(text: str, positions: list[int], cells: str) -> str:
+    """Dot 2 between two letters of a script is the avagraha (ಸೋಽಪಿ); tables without it read a comma or a digit."""
+    if "\u2802" not in cells or len(positions) != len(text):
+        return text
+    out = list(text)
+    for i in range(1, len(text) - 1):
+        if cells[positions[i]:positions[i] + 1] == "\u2802" and text[i] in ",1":
+            b, a = _block(text[i - 1]), _block(text[i + 1])
+            if b and a and b[0] == a[0] and b[0] != TAMIL and not DIGIT_ZERO <= b[1] <= DIGIT_ZERO + 9:
+                out[i] = chr(b[0] + 0x3D)
     return "".join(out)

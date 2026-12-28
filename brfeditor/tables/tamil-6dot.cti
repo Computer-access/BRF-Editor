@@ -1,0 +1,53 @@
+# Tamil letters in six dots (Bharati braille).  The Tamil table of liblouis (tamil.cti) is for computer
+# braille: it writes six of the letters with dots 7 and 8, which a BRF file does not have, so there ழ and ள became
+# ல, ற became ர and எ became ஐ.  The other cells here are the same as in tamil.cti.
+
+letter \x0BA9 56 TAMIL LETTER NNNA
+letter \x0B82 56 TAMIL SIGN ANUSVARA
+letter \x0B83 6 TAMIL SIGN VISARGA
+letter \x0B85 1 TAMIL LETTER A
+letter \x0B86 345 TAMIL LETTER AA
+letter \x0B87 24 TAMIL LETTER I
+letter \x0B88 35 TAMIL LETTER II
+letter \x0B89 136 TAMIL LETTER U
+letter \x0B8A 1256 TAMIL LETTER UU
+letter \x0B8E 26 TAMIL LETTER E
+letter \x0B8F 15 TAMIL LETTER EE
+letter \x0B90 34 TAMIL LETTER AI
+letter \x0B92 1346 TAMIL LETTER O
+letter \x0B93 135 TAMIL LETTER OO
+letter \x0B94 246 TAMIL LETTER AU
+letter \x0B95 13 TAMIL LETTER KA
+letter \x0B99 346 TAMIL LETTER NGA
+letter \x0B9A 14 TAMIL LETTER CA
+letter \x0B9C 245 TAMIL LETTER JA
+letter \x0B9E 25 TAMIL LETTER NYA
+letter \x0B9F 23456 TAMIL LETTER TTA
+letter \x0BA3 3456 TAMIL LETTER NNA
+letter \x0BA4 2345 TAMIL LETTER TA
+letter \x0BA8 1345 TAMIL LETTER NA
+letter \x0BAA 1234 TAMIL LETTER PA
+letter \x0BAE 134 TAMIL LETTER MA
+letter \x0BAF 13456 TAMIL LETTER YA
+letter \x0BB0 1235 TAMIL LETTER RA
+letter \x0BB1 12456 TAMIL LETTER RRA
+letter \x0BB2 123 TAMIL LETTER LA
+letter \x0BB3 456 TAMIL LETTER LLA
+letter \x0BB4 12356 TAMIL LETTER LLLA
+letter \x0BB5 1236 TAMIL LETTER VA
+letter \x0BB6 146 TAMIL LETTER SHA
+letter \x0BB7 12346 TAMIL LETTER SSA
+letter \x0BB8 234 TAMIL LETTER SA
+letter \x0BB9 125 TAMIL LETTER HA
+letter \x0BBE 345 TAMIL VOWEL SIGN AA
+letter \x0BBF 24 TAMIL VOWEL SIGN I
+letter \x0BC0 35 TAMIL VOWEL SIGN II
+letter \x0BC1 136 TAMIL VOWEL SIGN U
+letter \x0BC2 1256 TAMIL VOWEL SIGN UU
+letter \x0BC6 26 TAMIL VOWEL SIGN E
+letter \x0BC7 15 TAMIL VOWEL SIGN EE
+letter \x0BC8 34 TAMIL VOWEL SIGN AI
+letter \x0BCA 1346 TAMIL VOWEL SIGN O
+letter \x0BCB 135 TAMIL VOWEL SIGN OO
+letter \x0BCC 246 TAMIL VOWEL SIGN AU
+letter \x0BCD 4 TAMIL SIGN VIRAMA

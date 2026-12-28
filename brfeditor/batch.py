@@ -77,7 +77,8 @@ def convert_file(src: Path, settings: Settings, translator: Translator | None = 
             target = target.with_name(f"{stem} ({n}){ext}")
             n += 1
     try:
-        tr = translator or Translator(opts.get("language") or settings["language"], settings["digits"])
+        tr = translator or Translator(opts.get("language") or settings["language"], settings["digits"],
+                                      settings["skip_danda_space"])
         tr.left_out.clear()
         blocks = documents.open_document(src, settings["text_paragraphs"])
         doc = brf.layout(blocks, tr.to_cells, page)
@@ -92,7 +93,7 @@ def convert_file(src: Path, settings: Settings, translator: Translator | None = 
 def convert_all(files, settings: Settings, progress=None, opts: dict | None = None) -> list[Result]:
     """progress(i, total, path) is called before each file; it may return False to stop."""
     opts = dict(settings["batch"], **(opts or {}))
-    tr = Translator(opts.get("language") or settings["language"], settings["digits"])
+    tr = Translator(opts.get("language") or settings["language"], settings["digits"], settings["skip_danda_space"])
     files = list(files)
     results = []
     for i, f in enumerate(files):

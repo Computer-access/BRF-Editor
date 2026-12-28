@@ -4,13 +4,10 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
-from . import indic, lou
+from . import indic, lou, symbols
 
 log = logging.getLogger(__name__)
-
-OWN_TABLES = Path(__file__).resolve().parent / "tables"
 
 
 @dataclass(frozen=True)
@@ -20,30 +17,37 @@ class Language:
     tables: tuple        # liblouis table files, the first that exists is used
     script: str = ""     # Indian script for digit handling ("" for others)
     danda: bool = False  # a full stop after a Devanagari letter is the danda (same cell, dots 256)
-    extra: tuple = ()    # BRF Editor's own tables (brfeditor/tables) added after the liblouis one
+    first: tuple = ()    # BRF Editor's own tables (brfeditor/tables) read before the liblouis one: they win
+    extra: tuple = ()    # and after it
+    signs: str = "indic"  # how the signs of symbols.py are read: indic, english, contracted ("" = the table's own)
 
 
 LANGUAGES = [
-    Language("kn", "Kannada  ಕನ್ನಡ", ("kn.tbl", "ka-in-g1.utb"), "Kannada"),
+    Language("kn", "Kannada  ಕನ್ನಡ", ("kn.tbl", "ka-in-g1.utb"), "Kannada", first=("more-kn.cti",)),
     Language("sa", "Sanskrit  संस्कृतम्", ("sa.tbl", "sa-in-g1.utb"), "Devanagari", True),
     Language("hi", "Hindi  हिन्दी", ("hi.tbl", "hi-in-g1.utb"), "Devanagari", True),
     Language("mr", "Marathi  मराठी", ("mr.tbl", "mr-in-g1.utb"), "Devanagari"),   # Marathi writes "."
     Language("ne", "Nepali  नेपाली", ("ne.tbl", "np-in-g1.utb"), "Devanagari", True),
-    Language("te", "Telugu  తెలుగు", ("te.tbl", "te-in-g1.utb"), "Telugu"),
-    Language("ta", "Tamil  தமிழ்", ("ta.tbl", "ta-ta-g1.ctb"), "Tamil",
-             extra=("bharati-punctuation.cti",)),
-    Language("ml", "Malayalam  മലയാളം", ("ml.tbl", "ml-in-g1.utb"), "Malayalam"),
+    Language("te", "Telugu  తెలుగు", ("te.tbl", "te-in-g1.utb"), "Telugu", first=("more-te.cti",)),
+    Language("ta", "Tamil  தமிழ்", ("spaces.uti",), "Tamil",
+             first=("tamil-6dot.cti",), extra=("bharati-punctuation.cti",)),
+    Language("ml", "Malayalam  മലയാളം", ("ml.tbl", "ml-in-g1.utb"), "Malayalam", first=("more-ml.cti",)),
     Language("bn", "Bengali  বাংলা", ("bn.tbl", "be-in-g1.utb"), "Bengali"),
-    Language("gu", "Gujarati  ગુજરાતી", ("gu.tbl", "gu-in-g1.utb"), "Gujarati"),
+    Language("gu", "Gujarati  ગુજરાતી", ("gu.tbl", "gu-in-g1.utb"), "Gujarati", first=("more-gu.cti",)),
     Language("pa", "Punjabi  ਪੰਜਾਬੀ", ("pa.tbl", "pu-in-g1.utb"), "Gurmukhi"),
-    Language("or", "Odia  ଓଡ଼ିଆ", ("or.tbl", "or-in-g1.utb"), "Oriya", True),
-    Language("en-ueb1", "English, Unified English Braille grade 1 (uncontracted)", ("en-ueb-g1.ctb",)),
-    Language("en-ueb2", "English, Unified English Braille grade 2 (contracted)", ("en-ueb-g2.ctb",)),
-    Language("en-us1", "English, US EBAE grade 1 (uncontracted)", ("en-us-g1.ctb",)),
-    Language("en-us2", "English, US EBAE grade 2 (contracted)", ("en-us-g2.ctb",)),
-    Language("en-in", "English (India) grade 1", ("en-in-g1.ctb",)),
+    Language("or", "Odia  ଓଡ଼ିଆ", ("or.tbl", "or-in-g1.utb"), "Oriya", True, first=("more-or.cti",)),
+    Language("en-ueb1", "English, Unified English Braille grade 1 (uncontracted)", ("en-ueb-g1.ctb",), signs="english"),
+    Language("en-ueb2", "English, Unified English Braille grade 2 (contracted)", ("en-ueb-g2.ctb",),
+             extra=("symbols-ueb2.cti",), signs="contracted"),
+    Language("en-us1", "English, US EBAE grade 1 (uncontracted)", ("en-us-g1.ctb",), signs="english"),
+    Language("en-us2", "English, US EBAE grade 2 (contracted)", ("en-us-g2.ctb",),
+             signs="contracted"),
+    Language("en-in", "English (India) grade 1", ("en-in-g1.ctb",), signs="english"),
 ]
 BY_KEY = {lang.key: lang for lang in LANGUAGES}
+# Bharati braille tables of liblouis that are not in LANGUAGES: Assamese, Awadhi, Bihari, Braj ...
+OTHER_INDIAN = {n + ".tbl" for n in ("as", "awa", "bh", "bra", "dra", "gon", "kha", "kok", "kru", "mni", "mun",
+                                     "mwr", "pi", "sd")}
 
 
 def language(key: str) -> Language:
@@ -52,7 +56,7 @@ def language(key: str) -> Language:
         return BY_KEY[key]
     if key.startswith("table:"):
         f = key[6:]
-        return Language(key, f"Table {f}", (f,))
+        return Language(key, f"Table {f}", (f,), signs="indic" if f in OTHER_INDIAN else "")
     return BY_KEY["kn"]
 
 
@@ -73,6 +77,8 @@ def language_name(key: str) -> str:
     return language(key).name
 
 
+# joiners and direction marks: they shape the print (ರಾಜ್ + U+200C + ಕುಮಾರ್) and have no braille
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 _SPACE_RUN = re.compile(r"[ \t ]+")
 # characters some tables have no rule for, and what is written instead
 FALLBACK = {
@@ -80,24 +86,31 @@ FALLBACK = {
     "\u2122": "(TM)", "\u00b0": " degrees", "\u2022": "-", "\u2026": "...", "\u00d7": "x",
     "\u00f7": "/", "\u00bd": "1/2", "\u00bc": "1/4", "\u00be": "3/4", "\u2192": "->",
     "\u2190": "<-", "\u00a7": "Section", "\u2013": "-", "\u2014": "-", "\u201c": '"',
-    "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u0964": ".", "\u0965": "..",
+    "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u0964": ".", "\u0965": "..", symbols.APOSTROPHE: "'",
+    "\u0972": "\u090d",                    # Marathi ॲ, the same letter as ऍ
 }
 _DIGITS = dict(zip("⠚⠁⠃⠉⠙⠑⠋⠛⠓⠊", "0123456789"))
 _D = "[" + "".join(_DIGITS) + "]+"
-_NUMBER = re.compile("⠼" + _D + "(?:[⠨⠲⠂⠤]⠼?" + _D + ")*")     # 10.5, 1,000, 10-20
-_NUMBER_CELLS = dict(_DIGITS, **{"⠨": ".", "⠲": ".", "⠂": ",", "⠤": "-"})
+_NUMBER = re.compile("⠼" + _D + "(?:[⠨⠲⠂⠤⠒⠌]⠼?" + _D + ")*")     # 10.5, 1,000, 10-20, 3:30, 28/12/2026
+_NUMBER_CELLS = dict(_DIGITS, **{"⠨": ".", "⠲": ".", "⠂": ",", "⠤": "-", "⠒": ":", "⠌": "/"})
 # In Bharati braille the number sign (dots 3456) is also the letter ಣ ण ண.  A number starts a
 # word; the sign after a letter, or with no digit after it, is the letter.
-_NUMBER_BEFORE = " ⠀⠶⠦⠴⠤"
+_NUMBER_BEFORE = " ⠀⠦⠴⠤⠲⠂⠆" + symbols.PRIVATE_CELLS
+_ELLIPSIS = re.compile(r"\.(?: \.){2}(?! ?\.)")          # three dots (dots 3) come back as ". . ."
+# a blank before the danda, or before a full stop that stands alone
+_SPACE_BEFORE_DANDA = re.compile(r"[ \t\u00a0]+(?=[\u0964\u0965])")
+_SPACE_BEFORE_STOP = re.compile(r"[ \t\u00a0]+(?=\.{1,2}(?:\s|$))")
 _NNA_STAND_IN = "⠅"        # read the letter as ಕ (liblouis mixes up the sign), then put ಣ back
 
 
 class Translator:
-    """Translates for one language; digits is "western" or "native" for back-translated text."""
+    """Translates for one language; digits is "western" or "native" for back-translated text.
+    skip_danda_space: a space before the full stop of the Indian languages is not written in braille."""
 
-    def __init__(self, key: str, digits: str = "western"):
+    def __init__(self, key: str, digits: str = "western", skip_danda_space: bool = False):
         self.lang = language(key)
         self.digits = digits
+        self.skip_danda_space = skip_danda_space
         self._table: str | None = None
         self._known_chars: dict[str, bool] = {}
         self._nukta_map: dict[str, str] | None = None
@@ -108,10 +121,8 @@ class Translator:
         if self._table is None:
             for t in self.lang.tables:
                 if lou.table_exists(t):
-                    # a comma in the program's path would split the table list
-                    extra = [str(OWN_TABLES / e) for e in self.lang.extra
-                             if (OWN_TABLES / e).is_file() and "," not in str(OWN_TABLES)]
-                    self._table = ",".join([t] + extra)
+                    first = (("symbols.cti",) if self.lang.signs else ()) + self.lang.first
+                    self._table = ",".join(["@" + e for e in first] + [t] + ["@" + e for e in self.lang.extra])
                     break
             else:
                 raise lou.LouisError(f"No liblouis table for {self.lang.name} "
@@ -121,14 +132,24 @@ class Translator:
     # text -> braille ------------------------------------------------------
     def to_cells(self, text: str) -> str:
         """Text (one paragraph or line) -> Unicode braille; spaces are U+2800."""
+        text = _INVISIBLE.sub("", text)
         text = _SPACE_RUN.sub(" ", text.replace("\r", "").replace("\n", " ")).strip()
         if not text:
             return ""
+        if self.skip_danda_space:
+            text = _SPACE_BEFORE_DANDA.sub("", text)
+            if self.lang.script:
+                text = _SPACE_BEFORE_STOP.sub("", text)
+        if self.lang.signs:
+            text = symbols.hide(text)
+        text = indic.western_digits(text)       # some tables write their own digits without the number sign
         text = self._compose_nukta(text)
         text = self._replace_unknown(text)
+        if self.lang.signs and not self.lang.key.startswith("en-ueb"):
+            text = symbols.hide_marks(text, self.lang.signs == "indic")
         if not text.strip():
             return ""
-        return lou.translate_cells(self.table, text)
+        return symbols.to_dots(lou.translate_cells(self.table, text))
 
     def _compose_nukta(self, text: str) -> str:
         """Letters with a nukta (ਸ਼, क़) can be typed as one character or as the letter and the
@@ -180,14 +201,21 @@ class Translator:
         cells = brl.to_unicode(cells)
         if not cells.strip("⠀ "):
             return ""
+        if self.lang.signs:
+            cells = symbols.read(cells, self.lang.signs).cells
+            if self.lang.key in ("en-us1", "en-us2", "en-in"):
+                cells = symbols.read_numbers(cells)
         if self.lang.script:
             text = self._back_with_numbers(cells)
         else:
             text, _pos = lou.back_translate_cells(self.table, cells)
+        text = _ELLIPSIS.sub("...", symbols.show(text))
         if self.lang.danda:
             text = indic.dandas(text)
         elif self.lang.script == "Devanagari":
             text = text.replace("\u0965", "..").replace("\u0964", ".")   # Marathi writes "."
+        if self.lang.script and not self.lang.danda and self.lang.script != "Tamil":
+            text = indic.lone_dandas(text)
         if self.digits == "western":
             text = indic.western_digits(text)
         elif self.lang.script:
@@ -236,9 +264,6 @@ class Translator:
             out.append("".join(_NUMBER_CELLS.get(c, "") for c in m.group(0)))
             last = m.end()
         out.append(self._back_part(cells[last:], "".join(out)[-1:]))
-        for i in range(1, len(out)):          # the bracket after a number closes it: (5)
-            if out[i].startswith("(") and out[i - 1][-1:].isalnum():
-                out[i] = ")" + out[i][1:]
         text = "".join(out).replace(" -- ", " - ")      # a spaced hyphen is written as a dash
         return indic.tamil_fix(text) if self.lang.script == "Tamil" else text
 
@@ -255,6 +280,7 @@ class Translator:
         text, pos = self._split_symbols(text, pos, cells)
         if nna and len(pos) == len(text):
             text = "".join(indic.nna_of(ch) if pos[i] in nna else ch for i, ch in enumerate(text))
+        text = indic.avagrahas(text, pos, cells)
         text = indic.question_marks(text, pos, cells, before)
         return indic.fix(text, pos, cells)
 
@@ -265,6 +291,13 @@ class Translator:
         word = brl.to_unicode(word)
         if not 0 <= i < len(word):
             return ""
+        if self.lang.signs:
+            start, end = 0, len(word)
+            for a, b, sign in symbols.read(word, self.lang.signs).signs:
+                if a <= i < b:
+                    return symbols.NAMES[sign]
+                start, end = (b, end) if b <= i else (start, min(end, a))
+            word, i = word[start:end], i - start       # the letters between the signs
         if word[i] == "⠼" and self.lang.script and i + 1 < len(word) and word[i + 1] in _DIGITS and (
                 i == 0 or word[i - 1] in _NUMBER_BEFORE):
             return "number sign"
@@ -278,7 +311,7 @@ class Translator:
             new = self.to_text(word[i])
         if not new.strip():
             return brl.describe_cell(word[i])
-        return indic.letter_to_speak(new)
+        return symbols.sign_name(indic.letter_to_speak(new))
 
     def left_out_message(self) -> str:
         """A sentence about the characters left out, or ""."""

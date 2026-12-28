@@ -141,7 +141,7 @@ class MainFrame(wx.Frame):
         recent = wx.Menu()
         self.history.UseMenu(recent)
         f.AppendSubMenu(recent, "&Recent files")
-        self.Bind(wx.EVT_MENU_RANGE, self.on_recent, id=wx.ID_FILE1, id2=wx.ID_FILE9)
+        self.Bind(wx.EVT_MENU_RANGE, self.on_recent, id=wx.ID_FILE1, id2=wx.ID_FILE1 + 9)
         f.AppendSeparator()
         item(f, "&Save\tCtrl+S", self.on_save)
         item(f, "Save &as...\tCtrl+Shift+S", self.on_save_as)
@@ -478,7 +478,7 @@ class MainFrame(wx.Frame):
         stem = tab.path.stem if tab.path else "document"
         path = self.ask_path("Save the language text", SAVE_DOC_WILDCARD, stem + ".txt", ".txt", SAVE_DOC_EXTS)
         if path:
-            documents.save_document(path, text, "line")
+            documents.save_document(path, text, "enter")
             speech.speak("Saved " + path.name)
 
     def on_page_setup(self, _evt):

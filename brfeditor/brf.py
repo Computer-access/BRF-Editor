@@ -415,6 +415,9 @@ def layout(blocks: list[Block], translate, page: dict | None = None) -> BrfDocum
             ind = 2 * b.level
             for line in wrap_cells(cells, width, ind, ind + 2):
                 pg.add_line(line)
+        elif b.kind == "line":                               # Enter inside a paragraph: a new line at the margin
+            for line in wrap_cells(cells, width, 0, ri):
+                pg.add_line(line)
         else:
             if p["blank_line_between_paragraphs"] and not first:
                 pg.add_blank()
@@ -436,23 +439,32 @@ PAGE_NUMBER_RX = re.compile("\u2800{3,}\u283c[\u2801\u2803\u2809\u2819\u2811\u28
 def paragraphs(doc: BrfDocument) -> list[Block]:
     """Braille paragraphs of a laid-out BRF file: braille page numbers at the end of the first
     or last line of a page are removed; a new paragraph starts at an indented line or after a
-    blank line; a line indented 8 cells or more stands alone (a centred heading)."""
+    blank line; a line indented 8 cells or more stands alone (a centred heading).  A line that ends
+    although the next word had room on it was ended with Enter: what follows is a "line" block."""
     paras: list[Block] = []
     cur: list[str] = []
+    kind = "para"
+    room = 0                     # cells that were free after the last line
+    width = max((len(l.replace(" ", BLANK).rstrip(BLANK)) for p in doc.pages for l in p), default=0)
 
-    def flush():
+    def flush(next_kind="para"):
+        nonlocal kind
         if cur:
-            paras.append(Block("para", BLANK.join(cur)))
+            paras.append(Block(kind, BLANK.join(cur)))
             cur.clear()
+        kind = next_kind
 
     for page_lines in doc.pages:
         n = len(page_lines)
         for i, line in enumerate(page_lines):
             line = line.replace(" ", BLANK)
+            full = width
             if i in (0, n - 1):
                 without = PAGE_NUMBER_RX.sub("", line)
                 if without != line and not without.strip(BLANK):
                     continue                           # a line with only the page number
+                if without != line:
+                    full = len(without.rstrip(BLANK)) + 1        # the number took the rest: nothing to conclude
                 line = without
             stripped = line.strip(BLANK)
             if not stripped:
@@ -464,7 +476,10 @@ def paragraphs(doc: BrfDocument) -> list[Block]:
             if lead >= 8:
                 paras.append(Block("heading", stripped, 1))
                 continue
+            if cur and len(stripped.split(BLANK, 1)[0]) + 1 <= room:
+                flush("line")
             cur.append(stripped)
+            room = full - len(line.rstrip(BLANK))
     flush()
     return paras
 

@@ -88,7 +88,7 @@ class DocTab(wx.Panel):
     def translator(self) -> Translator:
         if self._translator is None or self._translator.lang.key != self.language \
                 or self._translator.digits != self.settings["digits"]:
-            self._translator = Translator(self.language, self.settings["digits"])
+            self._translator = Translator(self.language, self.settings["digits"], self.settings["skip_danda_space"])
         return self._translator
 
     def set_language(self, key: str) -> None:
@@ -213,12 +213,15 @@ class UnicodeTab(DocTab):
         super().__init__(parent, frame, path)
         self.word = WordBuffer()
         self.save_as_ext = ".txt"
+        self.paragraphs = ""                          # what Enter means: "" is the setting for plain text
         if path:
             ext = Path(path).suffix.lower()
             if ext in (".txt", ".md", ".markdown"):
                 body = documents.read_text_file(path)
             else:
-                body = documents.blocks_to_text(documents.open_document(path, self.settings["text_paragraphs"]))
+                if ext in (".rtf", ".docx"):
+                    self.paragraphs = "line"          # as in Word: every line is a paragraph
+                body = documents.blocks_to_text(documents.open_document(path), self.paragraphs or "enter")
             self.set_text(body)
             if ext in documents.SAVE_EXTENSIONS and ext not in (".rtf", ".docx"):
                 self.save_as_ext = ext
@@ -272,15 +275,14 @@ class UnicodeTab(DocTab):
         return self.word.unicode()
 
     def blocks(self):
-        return documents.text_to_blocks(self.text.GetValue(), self.settings["text_paragraphs"]
-                                        if (self.path is None or self.path.suffix.lower() == ".txt") else "line",
+        return documents.text_to_blocks(self.text.GetValue(), self.paragraphs or self.settings["text_paragraphs"],
                                         markdown=True)
 
     def to_braille(self) -> brf.BrfDocument:
         return brf.layout(self.blocks(), self.translator.to_cells, self.page)
 
     def save(self, path: Path) -> None:
-        documents.save_document(path, self.text.GetValue(), self.settings["text_paragraphs"])
+        documents.save_document(path, self.text.GetValue(), self.paragraphs or self.settings["text_paragraphs"])
         self.path = Path(path)
         self.modified = False
 
@@ -614,12 +616,20 @@ class BrfTab(DocTab):
 
     # text of the language put into braille ------------------------------------------
     def braille_for_text(self, text: str, wrap: bool = True) -> list[str]:
-        """Lines of Unicode braille for text of the language, wrapped to the page width."""
+        """Lines of Unicode braille for text of the language, wrapped to the page width.  Enter means what it means
+        in a document; the first line starts at the margin, because it goes where the cursor is."""
         width = int(self.page.get("cells_per_line", 40))
+        first, runover = int(self.page.get("paragraph_indent", 2)), int(self.page.get("runover_indent", 0))
         out: list[str] = []
-        for line in text.replace("\r\n", "\n").split("\n"):
-            cells = self.translator.to_cells(line.strip()) if line.strip() else ""
-            out.extend(brf.wrap_cells(cells, width) if (wrap and cells) else [cells])
+        for b in documents.text_to_blocks(text, self.settings["text_paragraphs"], markdown=False):
+            cells = self.translator.to_cells(b.text)
+            if not cells:
+                continue
+            new = b.kind == "para" and bool(out)
+            if new and self.page.get("blank_line_between_paragraphs"):
+                out.append("")
+            indent = first if new else 0
+            out.extend(brf.wrap_cells(cells, width, indent, runover) if wrap else [brl.BLANK * indent + cells])
         return out
 
     def insert_braille_lines(self, lines: list[str]) -> None:
@@ -642,12 +652,9 @@ class BrfTab(DocTab):
             self.modified = False
 
     def translated_text(self) -> str:
-        """The whole file back-translated, one line per braille paragraph; a centred line
-        becomes a heading ("# ...")."""
+        """The whole file back-translated: a line for each line that was ended with Enter, a blank line between
+        paragraphs, and a centred line as a heading ("# ...")."""
         self.sync_from_text()
         tr = self.translator
-        out = []
-        for b in brf.paragraphs(self.doc):
-            text = tr.to_text(b.text)
-            out.append(("# " + text) if b.kind == "heading" else text)
-        return "\n".join(out) + "\n"
+        blocks = [documents.Block(b.kind, tr.to_text(b.text), b.level) for b in brf.paragraphs(self.doc)]
+        return documents.blocks_to_text(blocks, "enter") + "\n"

@@ -43,7 +43,7 @@ def user_dir() -> Path:
 PAGE_DEFAULTS = {
     "cells_per_line": 40,
     "lines_per_page": 25,
-    "page_numbers": "bottom",        # bottom, top, none
+    "page_numbers": "top",           # top (right), bottom, none
     "number_first_page": True,
     "first_page_number": 1,
     "paragraph_indent": 2,           # blank cells before the first line of a paragraph (cell 3)
@@ -58,6 +58,7 @@ PAGE_DEFAULTS = {
 }
 
 DEFAULTS = {
+    "version": 0,                    # of the settings file, see Settings._update
     "language": "kn",                # key of languages.LANGUAGES or "table:<file>"
     "digits": "western",             # numbers in back-translated text: western or native
     "page": dict(PAGE_DEFAULTS),
@@ -67,6 +68,7 @@ DEFAULTS = {
     "speak_letter_on_move": True,    # arrow keys in the Braille ASCII and dots views speak the letter of the language
     "speak_typed_letter": True,      # each cell typed with six-key input speaks the letter of the language
     "speak_cell_on_move": False,     # speak the dots of the cell when the caret moves left or right in a braille view
+    "skip_danda_space": False,       # a space before the full stop (danda) of Sanskrit, Hindi ... is not written in braille
     "translate_typed_text": True,    # text of the language typed in a braille view becomes braille when the line is left
     "emboss": {"printer": "", "copies": 1},
     "sixkey": {
@@ -75,7 +77,7 @@ DEFAULTS = {
         "backspace_key": "A",
         "enter_key": ";",
     },
-    "text_paragraphs": "line",       # txt/unicode documents: each line is a paragraph (line) or blank lines separate (blank)
+    "text_paragraphs": "enter",      # plain text: what Enter means (enter, line, blank), see documents.py
     "batch": {
         "language": "",              # empty: the language above
         "format": "brf",             # brf, brl, unicode, pef
@@ -102,23 +104,39 @@ def _merge(base: dict, extra: dict) -> dict:
     return out
 
 
+VERSION = 1
+
+
 class Settings:
     """Settings in settings.json; missing keys come from DEFAULTS."""
 
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else user_dir() / "settings.json"
-        self.data = copy.deepcopy(DEFAULTS)
+        self.data = dict(copy.deepcopy(DEFAULTS), version=VERSION)
         self.load()
 
     def load(self) -> None:
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                self.data = _merge(DEFAULTS, raw)
+                self.data = self._update(_merge(DEFAULTS, raw))
         except FileNotFoundError:
             pass
         except Exception:                      # a broken file must not stop the program
             log.exception("settings file could not be read; defaults used")
+
+    @staticmethod
+    def _update(data: dict) -> dict:
+        """A file of an older version holds every setting, chosen or not.  Those that had the old default get the
+        new one, once; what is chosen after that stays."""
+        if data["version"] < 1:                # 2.6.0
+            for page in (data["page"], data["batch"].get("page") or {}):
+                if page.get("page_numbers") == "bottom":
+                    page["page_numbers"] = "top"
+            if data["text_paragraphs"] == "line":
+                data["text_paragraphs"] = "enter"
+        data["version"] = VERSION
+        return data
 
     def save(self) -> None:
         with _lock:

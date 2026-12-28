@@ -1,0 +1,9 @@
+# Letters that the Telugu table of liblouis has no braille for; the cells are those the other Indian tables use.
+
+letter \x0C39 125 ha
+letter \x0C0C 5-123 vocalic l
+letter \x0C60 6-1235 vocalic rr
+letter \x0C61 6-123 vocalic ll
+letter \x0C62 5-123 sign vocalic l
+letter \x0C63 6-123 sign vocalic ll
+noback sign \x0C3D 2 avagraha

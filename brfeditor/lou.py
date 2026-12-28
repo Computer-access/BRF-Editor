@@ -22,7 +22,7 @@ import sys
 import threading
 from pathlib import Path
 
-from .config import PROGRAM_DIR
+from .config import BUNDLE_DIR, PROGRAM_DIR
 
 log = logging.getLogger(__name__)
 
@@ -118,8 +118,8 @@ def load() -> str:
             _lib, _tables_dir, _dll_path = lib, tables, dll
             log.info("liblouis %s from %s, tables %s", version(), dll, tables)
             return version()
-        raise LouisError("liblouis was not found. Install NVDA, or put liblouis.dll and its tables "
-                         "folder into data\\liblouis in the program folder.")
+        raise LouisError("liblouis, the braille translator, is missing from the program folder "
+                         "(data\\liblouis). Install BRF Editor again, or run build.cmd when you use the source.")
 
 
 def available() -> bool:
@@ -143,14 +143,16 @@ def library_path() -> Path | None:
     return _dll_path
 
 
-def table_path(name: str) -> str:
-    """Full path of a table file; a list "a.ctb,b.cti" is resolved item by item."""
-    parts = []
+OWN_TABLES = BUNDLE_DIR / "brfeditor" / "tables"          # BRF Editor's own tables, "@name" in a table list
+
+
+def table_files(name: str) -> list[Path]:
+    """The files of a table list "@own.cti,a.ctb"."""
+    out = []
     for item in name.split(","):
         item = item.strip()
-        p = Path(item)
-        parts.append(str(p if p.is_absolute() else tables_dir() / item))
-    return ",".join(parts)
+        out.append(OWN_TABLES / item[1:] if item.startswith("@") else tables_dir() / item)
+    return out
 
 
 def table_exists(name: str) -> bool:
@@ -158,14 +160,48 @@ def table_exists(name: str) -> bool:
         load()
     except LouisError:
         return False
-    return all(Path(p).is_file() for p in table_path(name).split(","))
+    return all(p.is_file() for p in table_files(name))
+
+
+class _TableList:
+    """The table list as liblouis gets it: with "with _TableList(name) as arg".
+
+    liblouis opens its files with the characters of the Windows code page and splits the list at commas.
+    So when the program is in a folder with other letters (a Kannada user name, for example) or with a
+    comma, it gets the names relative to the tables folder, which is made the current folder meanwhile.
+    liblouis keeps a table once it has read it, so this is needed only the first time."""
+    _read: set[str] = set()
+
+    def __init__(self, name: str):
+        self.files = [str(p) for p in table_files(name)]
+        self.back = None
+
+    def __enter__(self) -> bytes:
+        plain = all(f.isascii() and "," not in f for f in self.files)
+        self.arg = ",".join(self.files if plain else [self._relative(f) for f in self.files])
+        if not plain and self.arg not in self._read:
+            self.back = os.getcwd()
+            os.chdir(tables_dir())
+        return self.arg.encode(sys.getfilesystemencoding() or "utf-8")
+
+    @staticmethod
+    def _relative(path: str) -> str:
+        try:
+            return os.path.relpath(path, tables_dir())
+        except ValueError:                       # on another drive
+            return path
+
+    def __exit__(self, *_exc):
+        self._read.add(self.arg)
+        if self.back is not None:
+            os.chdir(self.back)
 
 
 def check_table(name: str) -> bool:
     """True when liblouis can compile the table."""
     load()
-    with _lock:
-        return bool(_lib.lou_getTable(table_path(name).encode(sys.getfilesystemencoding() or "utf-8")))
+    with _lock, _TableList(name) as arg:
+        return bool(_lib.lou_getTable(arg))
 
 
 # ----------------------------------------------------------------------
@@ -198,14 +234,13 @@ def _units(text: str) -> list[int]:
 
 
 def _call(fn, table: str, inbuf, inlen: int, mode: int, want_positions: bool):
-    tbl = table_path(table).encode(sys.getfilesystemencoding() or "utf-8")
     size = inlen * 4 + 64
     for _ in range(4):
         outbuf = _new_buffer(size)
         cin = ctypes.c_int(inlen)
         cout = ctypes.c_int(size)
         in_pos = (ctypes.c_int * size)() if want_positions else None
-        with _lock:
+        with _lock, _TableList(table) as tbl:
             ok = fn(tbl, inbuf, ctypes.byref(cin), outbuf, ctypes.byref(cout), None, None,
                     None, in_pos, None, mode)
         if not ok:
