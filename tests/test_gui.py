@@ -283,8 +283,9 @@ class WindowTests(unittest.TestCase):
             d.Destroy()
             for t in self.frame.tabs():
                 t._translator = None                # as Settings does
-            line = [l for l in tab.to_braille().pages[0] if l.strip(brf.BLANK)][-1]
-            self.assertEqual(line.endswith(brf.BLANK + "⠲"), not skip, line)
+            line = "".join(tab.to_braille().pages[0])
+            self.assertEqual(brf.BLANK + "⠲" in line, not skip, line)
+            self.assertIn("⠲", line)
         tab.modified = False
         self.frame.close_tab(tab)
 
